@@ -1,0 +1,6 @@
+{
+  "name": "Wisdom Book Store",
+  "description": "Uganda's premier digital and print bookstore featuring Christian, business, children's, family, academic, and personal development books with Flutterwave payments and instant protected PDF delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

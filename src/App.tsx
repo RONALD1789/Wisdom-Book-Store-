@@ -1,0 +1,470 @@
+import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { CheckCircle2, Loader2 } from 'lucide-react';
+import { AccountPage } from './components/AccountPage.tsx';
+import { AdminDashboard } from './components/AdminDashboard.tsx';
+import { BookDetailModal } from './components/BookDetailModal.tsx';
+import { CartDrawer } from './components/CartDrawer.tsx';
+import { CatalogPage } from './components/CatalogPage.tsx';
+import { CheckoutModal } from './components/CheckoutModal.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { Footer } from './components/Footer.tsx';
+import { Header, type AppPage } from './components/Header.tsx';
+import { HomePage } from './components/HomePage.tsx';
+import { OffersPage } from './components/OffersPage.tsx';
+import { apiFetch } from './lib/api.ts';
+import {
+  detectPreferredCurrency,
+  savePreferredCurrency,
+} from './lib/currency.ts';
+import { auth, testConnection } from './lib/firebase.ts';
+import {
+  BOOK_CATEGORIES,
+  type Book,
+  type BookCategory,
+  type CartItem,
+  type Coupon,
+  type CurrencyCode,
+  type ExchangeRateState,
+  type Order,
+  type PaymentConfigStatus,
+  type SiteContent,
+  type StoreSettings,
+  type Testimonial,
+} from './types.ts';
+
+interface CatalogResponse {
+  books: Book[];
+  categories: string[];
+  offers: Omit<Coupon, 'maxUses' | 'usedCount' | 'active'>[];
+  testimonials: Testimonial[];
+  siteContent: SiteContent;
+  settings: StoreSettings;
+  exchangeRate: ExchangeRateState;
+  paymentConfig: PaymentConfigStatus;
+}
+
+const DEFAULT_RATE: ExchangeRateState = {
+  ugxPerUsd: 3700,
+  source: 'fallback',
+  updatedAt: new Date().toISOString(),
+};
+
+const DEFAULT_SETTINGS: StoreSettings = {
+  storeName: 'Wisdom Book Store',
+  mtnPhone: '0792335383',
+  airtelPhone: '0759140389',
+  supportEmail: 'wandyakaronald0@gmail.com',
+  location: 'Kampala, Uganda',
+  linkExpiryHours: 72,
+  maxDownloadsPerPurchase: 5,
+  fallbackUgxPerUsd: 3700,
+};
+
+const DEFAULT_SITE_CONTENT: SiteContent = {
+  announcementEnabled: false,
+  announcementText: 'New release discount — use code WISDOM15 to save 15% on orders above UGX 50,000.',
+  announcementCta: 'View Offers',
+  heroEyebrow: 'Kampala, Uganda · Serving Readers Worldwide',
+  heroTitle: 'Timeless Books for Faith, Growth, and Purpose',
+  heroSubtitle:
+    'Discover original publications and carefully chosen classics in Christian living, business, family, academics, and children’s storytelling — delivered instantly as protected PDFs.',
+  heroPrimaryCta: 'Shop Now',
+  heroSecondaryCta: 'Explore Books',
+  heroSearchPlaceholder: 'Search titles, authors, or topics...',
+  heroImageUrl: '/src/assets/images/hero_library_wisdom_1798473980321.jpg',
+  logoUrl: '',
+  trustItems: [
+    { title: 'Instant PDF Delivery', subtitle: 'Secure expiring link after payment' },
+    { title: 'MTN & Airtel Money', subtitle: 'Fast checkout across Uganda' },
+    { title: 'Visa & Mastercard', subtitle: 'Live UGX & USD conversion' },
+    { title: 'Verified Authors', subtitle: 'Original & curated editions' },
+  ],
+  featuredEyebrow: 'Featured & Bestsellers',
+  featuredTitle: 'Readers’ Most Trusted Editions',
+  categoriesEyebrow: 'Browse by Topic',
+  categoriesTitle: 'Explore Our Book Categories',
+  specialOfferEyebrow: 'Special Offer',
+  newArrivalsEyebrow: 'Freshly Released',
+  newArrivalsTitle: 'New Arrivals',
+  testimonialsEyebrow: 'Reader Voices',
+  testimonialsTitle: 'Trusted by Readers Across Uganda and the Diaspora',
+  catalogEyebrow: 'Book Catalog',
+  catalogTitle: 'All Books & Digital Editions',
+  offersEyebrow: 'Special Offers',
+  offersTitle: 'Current Discounts & Promotional Codes',
+  offersSubtitle:
+    'Apply any active promo code in your shopping bag — discounts are validated automatically on our server at checkout.',
+  footerDescription:
+    'Original publications and thoughtfully curated books for readers across Uganda and worldwide — with secure checkout and instant protected PDF delivery.',
+  footerPaymentLine: 'MTN Mobile Money · Airtel Money · Visa · Mastercard · Powered by Flutterwave',
+  footerCopyright: 'All rights reserved. Kampala, Uganda.',
+  whatsappUrl: 'https://wa.me/256792335383',
+  facebookUrl: '',
+  instagramUrl: '',
+  primaryColor: '#0B1F3A',
+  accentColor: '#C6973F',
+};
+
+const DEFAULT_PAYMENT_CONFIG: PaymentConfigStatus = {
+  flutterwaveConfigured: false,
+  webhookConfigured: false,
+  smtpConfigured: false,
+  adminEmail: 'wandyakaronald0@gmail.com',
+  allowTestMode: true,
+};
+
+export default function App() {
+  const [page, setPage] = useState<AppPage>('home');
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [books, setBooks] = useState<Book[]>([]);
+  const [categories, setCategories] = useState<string[]>(BOOK_CATEGORIES);
+  const [offers, setOffers] = useState<Omit<Coupon, 'maxUses' | 'usedCount' | 'active'>[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [exchangeRate, setExchangeRate] = useState<ExchangeRateState>(DEFAULT_RATE);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfigStatus>(DEFAULT_PAYMENT_CONFIG);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+
+  const [currency, setCurrency] = useState<CurrencyCode>(detectPreferredCurrency);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<BookCategory | 'All'>('All');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'original' | 'curated'>('all');
+  const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price_asc' | 'price_desc'>('featured');
+
+  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('wbs_cart');
+      return saved ? (JSON.parse(saved) as CartItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountUgx: number;
+    message: string;
+  } | null>(null);
+  const [verifiedCallbackOrder, setVerifiedCallbackOrder] = useState<Order | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('wbs_cart', JSON.stringify(cart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    testConnection().catch(() => {});
+    const unsubscribe = onAuthStateChanged(auth, (current) => {
+      setUser(current);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      setCatalogError('');
+      const res = await apiFetch<CatalogResponse>('/api/catalog');
+      setBooks(res.books || []);
+      if (Array.isArray(res.categories) && res.categories.length > 0) {
+        setCategories(res.categories);
+      }
+      setOffers(res.offers || []);
+      setTestimonials(res.testimonials || []);
+      if (res.siteContent) {
+        setSiteContent(res.siteContent);
+      }
+      if (res.settings) {
+        setSettings(res.settings);
+        document.title = `${res.settings.storeName} — Curated Books & Instant Digital Editions`;
+      }
+      if (res.exchangeRate) setExchangeRate(res.exchangeRate);
+      if (res.paymentConfig) setPaymentConfig(res.paymentConfig);
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'Unable to load bookstore catalog.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalog().catch(() => {});
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') !== 'callback') return;
+    const txRef = params.get('tx_ref') || '';
+    const transactionId = params.get('transaction_id') || '';
+    if (!txRef) return;
+
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    apiFetch<{ verified: boolean; order?: Order }>('/api/payments/verify', {
+      method: 'POST',
+      body: JSON.stringify({ txRef, transactionId }),
+    })
+      .then((res) => {
+        if (res.verified && res.order) {
+          setVerifiedCallbackOrder(res.order);
+          setCart([]);
+          setAppliedCoupon(null);
+          setCheckoutOpen(true);
+        }
+      })
+      .catch((err) => {
+        showToast(err instanceof Error ? err.message : 'Payment verification failed.');
+      });
+  }, []);
+
+  const handleCurrencyChange = (code: CurrencyCode) => {
+    setCurrency(code);
+    savePreferredCurrency(code);
+  };
+
+  const handleAddToCart = (book: Book) => {
+    setCart((prev) => {
+      const existing = prev.find((it) => it.book.id === book.id);
+      if (existing) {
+        return prev.map((it) =>
+          it.book.id === book.id ? { ...it, quantity: Math.min(20, it.quantity + 1) } : it
+        );
+      }
+      return [...prev, { book, quantity: 1 }];
+    });
+    showToast(`Added "${book.title}" to your bag`);
+  };
+
+  const handleBuyNow = (book: Book) => {
+    setCart([{ book, quantity: 1 }]);
+    setSelectedBook(null);
+    setVerifiedCallbackOrder(null);
+    setCheckoutOpen(true);
+  };
+
+  const handleUpdateQty = (bookId: string, qty: number) => {
+    if (qty <= 0) {
+      setCart((prev) => prev.filter((it) => it.book.id !== bookId));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((it) => (it.book.id === bookId ? { ...it, quantity: Math.min(20, qty) } : it))
+    );
+  };
+
+  const handleRemoveFromCart = (bookId: string) => {
+    setCart((prev) => prev.filter((it) => it.book.id !== bookId));
+  };
+
+  const handleApplyOfferCode = (code: string) => {
+    showToast(`Promo code ${code} copied — apply it in your bag`);
+  };
+
+  const handleSearchFromHero = (query: string) => {
+    setSearchQuery(query);
+    setSelectedCategory('All');
+    setPage('catalog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectCategory = (cat: BookCategory) => {
+    setSelectedCategory(cat);
+    setPage('catalog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOrderCompleted = (order: Order) => {
+    setCart([]);
+    setAppliedCoupon(null);
+    setVerifiedCallbackOrder(order);
+    loadCatalog().catch(() => {});
+  };
+
+  const cartCount = cart.reduce((sum, it) => sum + it.quantity, 0);
+
+  return (
+    <ErrorBoundary>
+      <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-[#0B1F3A]">
+        {siteContent.announcementEnabled && siteContent.announcementText && (
+          <div
+            className="text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-3"
+            style={{ backgroundColor: siteContent.primaryColor || '#0B1F3A' }}
+          >
+            <span>{siteContent.announcementText}</span>
+            {siteContent.announcementCta && (
+              <button
+                type="button"
+                onClick={() => setPage('offers')}
+                className="font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
+                style={{ color: siteContent.accentColor || '#D8AF5E' }}
+              >
+                {siteContent.announcementCta}
+              </button>
+            )}
+          </div>
+        )}
+
+        <Header
+          activePage={page}
+          onNavigate={setPage}
+          cartCount={cartCount}
+          onOpenCart={() => setCartOpen(true)}
+          storeName={settings.storeName}
+          accentColor={siteContent.accentColor}
+          logoUrl={siteContent.logoUrl}
+        />
+
+        <main className="flex-1">
+          {catalogLoading ? (
+            <div className="flex flex-col items-center justify-center py-32 text-sm text-[#64748B]">
+              <Loader2 className="h-7 w-7 animate-spin text-[#0B1F3A] mb-3" />
+              Loading {settings.storeName}...
+            </div>
+          ) : catalogError ? (
+            <div className="mx-auto max-w-lg px-4 py-24 text-center">
+              <p className="font-serif text-2xl text-[#0B1F3A]">{catalogError}</p>
+              <button
+                type="button"
+                onClick={() => loadCatalog()}
+                className="mt-4 rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : page === 'home' ? (
+            <HomePage
+              books={books}
+              categories={categories}
+              offers={offers}
+              testimonials={testimonials}
+              siteContent={siteContent}
+              currency={currency}
+              exchangeRate={exchangeRate}
+              onCurrencyChange={handleCurrencyChange}
+              onSearchSubmit={handleSearchFromHero}
+              onSelectCategory={handleSelectCategory}
+              onSelectBook={setSelectedBook}
+              onAddToCart={handleAddToCart}
+              onNavigate={setPage}
+              onApplyOfferCode={handleApplyOfferCode}
+            />
+          ) : page === 'catalog' ? (
+            <CatalogPage
+              books={books}
+              categories={categories}
+              siteContent={siteContent}
+              searchQuery={searchQuery}
+              selectedCategory={selectedCategory}
+              sourceFilter={sourceFilter}
+              sortBy={sortBy}
+              currency={currency}
+              exchangeRate={exchangeRate}
+              onSearchChange={setSearchQuery}
+              onCategoryChange={setSelectedCategory}
+              onSourceChange={setSourceFilter}
+              onSortChange={setSortBy}
+              onCurrencyChange={handleCurrencyChange}
+              onSelectBook={setSelectedBook}
+              onAddToCart={handleAddToCart}
+            />
+          ) : page === 'offers' ? (
+            <OffersPage
+              books={books}
+              offers={offers}
+              siteContent={siteContent}
+              currency={currency}
+              exchangeRate={exchangeRate}
+              onSelectBook={setSelectedBook}
+              onAddToCart={handleAddToCart}
+              onApplyOfferCode={handleApplyOfferCode}
+            />
+          ) : page === 'account' ? (
+            <AccountPage user={user} authReady={authReady} />
+          ) : (
+            <AdminDashboard
+              user={user}
+              authReady={authReady}
+              onCatalogMutated={() => loadCatalog()}
+            />
+          )}
+        </main>
+
+        <Footer
+          settings={settings}
+          categories={categories}
+          siteContent={siteContent}
+          onNavigate={setPage}
+          onSelectCategory={handleSelectCategory}
+        />
+
+        <BookDetailModal
+          book={selectedBook}
+          currency={currency}
+          ugxPerUsd={exchangeRate.ugxPerUsd}
+          linkExpiryHours={settings.linkExpiryHours}
+          onClose={() => setSelectedBook(null)}
+          onAddToCart={handleAddToCart}
+          onBuyNow={handleBuyNow}
+        />
+
+        <CartDrawer
+          open={cartOpen}
+          items={cart}
+          currency={currency}
+          ugxPerUsd={exchangeRate.ugxPerUsd}
+          appliedCoupon={appliedCoupon}
+          onApplyCoupon={setAppliedCoupon}
+          onClose={() => setCartOpen(false)}
+          onUpdateQty={handleUpdateQty}
+          onRemove={handleRemoveFromCart}
+          onCheckout={() => {
+            setCartOpen(false);
+            setVerifiedCallbackOrder(null);
+            setCheckoutOpen(true);
+          }}
+        />
+
+        <CheckoutModal
+          open={checkoutOpen}
+          items={cart}
+          currency={currency}
+          ugxPerUsd={exchangeRate.ugxPerUsd}
+          appliedCoupon={appliedCoupon}
+          userName={user?.displayName}
+          userEmail={user?.email}
+          paymentConfig={paymentConfig}
+          onCurrencyChange={handleCurrencyChange}
+          onClose={() => {
+            setCheckoutOpen(false);
+            setVerifiedCallbackOrder(null);
+          }}
+          onOrderCompleted={handleOrderCompleted}
+          initialCompletedOrder={verifiedCallbackOrder}
+        />
+
+        {toast && (
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white shadow-lg border border-[#C6973F]/40">
+            <CheckCircle2 className="h-4 w-4 text-[#D8AF5E] shrink-0" />
+            <span>{toast}</span>
+          </div>
+        )}
+      </div>
+    </ErrorBoundary>
+  );
+}

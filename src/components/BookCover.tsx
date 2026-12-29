@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import type { Book } from '../types.ts';
+
+interface BookCoverProps {
+  book: Pick<Book, 'title' | 'author' | 'category' | 'coverUrl' | 'coverPalette'>;
+  className?: string;
+}
+
+function renderMotif(motif: string, color: string) {
+  switch (motif) {
+    case 'compass':
+      return (
+        <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none" aria-hidden="true">
+          <circle cx="40" cy="40" r="28" stroke={color} strokeWidth="1.2" />
+          <circle cx="40" cy="40" r="20" stroke={color} strokeWidth="0.8" opacity="0.7" />
+          <path d="M40 8L45 35L72 40L45 45L40 72L35 45L8 40L35 35L40 8Z" stroke={color} strokeWidth="1.2" />
+          <circle cx="40" cy="40" r="3" fill={color} />
+        </svg>
+      );
+    case 'wave':
+      return (
+        <svg viewBox="0 0 80 80" className="w-20 h-16" fill="none" aria-hidden="true">
+          <path d="M8 46C20 30 30 62 42 44C52 28 62 56 72 40" stroke={color} strokeWidth="1.6" />
+          <path d="M8 56C20 40 30 72 42 54C52 38 62 66 72 50" stroke={color} strokeWidth="1" opacity="0.6" />
+          <circle cx="40" cy="24" r="9" stroke={color} strokeWidth="1.3" />
+        </svg>
+      );
+    case 'quill':
+      return (
+        <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none" aria-hidden="true">
+          <path
+            d="M58 14C40 16 26 30 22 52L18 66L32 62C50 56 62 36 58 14Z"
+            stroke={color}
+            strokeWidth="1.3"
+          />
+          <path d="M18 66L50 22" stroke={color} strokeWidth="1.1" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 80 80" className="w-16 h-16" fill="none" aria-hidden="true">
+          <path
+            d="M14 54C24 48 33 48 40 54C47 48 56 48 66 54V26C56 20 47 20 40 26C33 20 24 20 14 26V54Z"
+            stroke={color}
+            strokeWidth="1.3"
+          />
+          <line x1="40" y1="26" x2="40" y2="54" stroke={color} strokeWidth="1.1" />
+          <circle cx="40" cy="14" r="2.5" fill={color} />
+        </svg>
+      );
+  }
+}
+
+export function BookCover({ book, className = '' }: BookCoverProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
+
+  if (book.coverUrl && !imgFailed) {
+    return (
+      <div className={`relative overflow-hidden bg-[#0B1F3A]/95 ${className}`}>
+        {isLandscape && (
+          <img
+            src={book.coverUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-md"
+          />
+        )}
+        <img
+          src={book.coverUrl}
+          alt={book.title}
+          referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+              setIsLandscape(img.naturalWidth > img.naturalHeight * 1.08);
+            }
+          }}
+          onError={() => setImgFailed(true)}
+          className={`relative z-10 h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
+            isLandscape ? 'object-contain p-1.5' : 'object-cover'
+          }`}
+        />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-3 bg-gradient-to-r from-black/20 to-transparent" />
+      </div>
+    );
+  }
+
+  const palette = book.coverPalette || {
+    bg: '#0B1F3A',
+    accent: '#C6973F',
+    text: '#FFFFFF',
+    motif: 'book',
+  };
+
+  return (
+    <div
+      className={`relative flex flex-col items-center justify-between p-6 text-center select-none overflow-hidden ${className}`}
+      style={{ backgroundColor: palette.bg, color: palette.text }}
+    >
+      <div
+        className="pointer-events-none absolute inset-2.5 border"
+        style={{ borderColor: `${palette.accent}66` }}
+      />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 to-transparent" />
+
+      <div className="relative z-10 text-[10px] tracking-[0.18em] uppercase opacity-80 line-clamp-1">
+        {book.category.replace(' Books', '')}
+      </div>
+
+      <div className="relative z-10 flex flex-col items-center gap-4 px-2">
+        {renderMotif(palette.motif, palette.accent)}
+        <h4
+          className="font-serif text-lg sm:text-xl font-semibold leading-snug line-clamp-3"
+          style={{ color: palette.text }}
+        >
+          {book.title}
+        </h4>
+      </div>
+
+      <div className="relative z-10 flex flex-col items-center gap-1.5">
+        <div className="h-px w-8" style={{ backgroundColor: palette.accent }} />
+        <p className="text-[11px] font-medium opacity-85 line-clamp-1">{book.author}</p>
+      </div>
+    </div>
+  );
+}

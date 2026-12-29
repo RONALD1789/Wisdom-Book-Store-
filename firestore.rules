@@ -1,0 +1,306 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'wandyakaronald0@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'author', 'category', 'priceUgx', 'format',
+          'pages', 'language', 'publishedYear', 'featured', 'bestseller',
+          'newArrival', 'hasPdf', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'subtitle', 'author', 'isOwnPublication', 'category',
+          'description', 'summary', 'previewExcerpt', 'priceUgx', 'compareAtPriceUgx',
+          'format', 'pages', 'language', 'isbn', 'publishedYear', 'coverUrl',
+          'featured', 'bestseller', 'newArrival', 'hasPdf', 'downloadCount',
+          'rating', 'reviewCount', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 180
+        && isValidOptionalString(data, 'subtitle', 200)
+        && data.author is string && data.author.size() > 0 && data.author.size() <= 120
+        && (!('isOwnPublication' in data) || data.isOwnPublication is bool)
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 80
+        && isValidOptionalString(data, 'description', 2500)
+        && isValidOptionalString(data, 'summary', 500)
+        && isValidOptionalString(data, 'previewExcerpt', 3000)
+        && data.priceUgx is number && data.priceUgx >= 0 && data.priceUgx <= 100000000
+        && (!('compareAtPriceUgx' in data) || data.compareAtPriceUgx == null || (data.compareAtPriceUgx is number && data.compareAtPriceUgx >= 0 && data.compareAtPriceUgx <= 100000000))
+        && (data.format == 'Digital PDF' || data.format == 'Print & PDF')
+        && data.pages is number && data.pages >= 1 && data.pages <= 10000
+        && data.language is string && data.language.size() > 0 && data.language.size() <= 60
+        && isValidOptionalString(data, 'isbn', 40)
+        && data.publishedYear is number && data.publishedYear >= 1900 && data.publishedYear <= 2035
+        && isValidOptionalString(data, 'coverUrl', 500)
+        && data.featured is bool
+        && data.bestseller is bool
+        && data.newArrival is bool
+        && data.hasPdf is bool
+        && (!('downloadCount' in data) || (data.downloadCount is number && data.downloadCount >= 0))
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('reviewCount' in data) || (data.reviewCount is number && data.reviewCount >= 0))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'order', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'order', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'title', 'discountType', 'discountValue',
+          'minOrderUgx', 'active', 'expiresAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'title', 'description', 'discountType', 'discountValue',
+          'minOrderUgx', 'maxUses', 'usedCount', 'active', 'expiresAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && isValidOptionalString(data, 'description', 300)
+        && (data.discountType == 'percent' || data.discountType == 'fixed_ugx')
+        && data.discountValue is number && data.discountValue > 0 && data.discountValue <= 10000000
+        && data.minOrderUgx is number && data.minOrderUgx >= 0 && data.minOrderUgx <= 100000000
+        && (!('maxUses' in data) || (data.maxUses is number && data.maxUses >= 1 && data.maxUses <= 1000000))
+        && (!('usedCount' in data) || (data.usedCount is number && data.usedCount >= 0))
+        && data.active is bool
+        && data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll(['id', 'name', 'quote', 'rating', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'role', 'location', 'quote', 'rating', 'bookTitle', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && isValidOptionalString(data, 'role', 100)
+        && isValidOptionalString(data, 'location', 100)
+        && data.quote is string && data.quote.size() > 0 && data.quote.size() <= 600
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && isValidOptionalString(data, 'bookTitle', 180)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['heroTitle', 'heroSubtitle', 'primaryColor', 'accentColor', 'logoUrl', 'updatedAt'])
+        && data.keys().hasOnly([
+          'announcementEnabled', 'announcementText', 'announcementCta',
+          'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
+          'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
+          'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
+          'facebookUrl', 'instagramUrl', 'footerDescription',
+          'footerPaymentLine', 'footerCopyright', 'updatedAt'
+        ])
+        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
+        && isValidOptionalString(data, 'announcementText', 600)
+        && isValidOptionalString(data, 'announcementCta', 120)
+        && isValidOptionalString(data, 'heroEyebrow', 200)
+        && data.heroTitle is string && data.heroTitle.size() > 0 && data.heroTitle.size() <= 200
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 600
+        && isValidOptionalString(data, 'heroPrimaryCta', 80)
+        && isValidOptionalString(data, 'heroSecondaryCta', 80)
+        && isValidOptionalString(data, 'heroSearchPlaceholder', 120)
+        && isValidOptionalString(data, 'heroImageUrl', 500)
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.primaryColor is string && data.primaryColor.size() <= 20
+        && data.accentColor is string && data.accentColor.size() <= 20
+        && isValidOptionalString(data, 'whatsappUrl', 300)
+        && isValidOptionalString(data, 'facebookUrl', 300)
+        && isValidOptionalString(data, 'instagramUrl', 300)
+        && isValidOptionalString(data, 'footerDescription', 600)
+        && isValidOptionalString(data, 'footerPaymentLine', 300)
+        && isValidOptionalString(data, 'footerCopyright', 200)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'storeName', 'mtnPhone', 'airtelPhone', 'supportEmail',
+          'location', 'linkExpiryHours', 'maxDownloadsPerPurchase', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeName', 'mtnPhone', 'airtelPhone', 'supportEmail',
+          'location', 'linkExpiryHours', 'maxDownloadsPerPurchase',
+          'fallbackUgxPerUsd', 'updatedAt'
+        ])
+        && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 120
+        && data.mtnPhone is string && data.mtnPhone.size() <= 30
+        && data.airtelPhone is string && data.airtelPhone.size() <= 30
+        && data.supportEmail is string && data.supportEmail.size() > 3 && data.supportEmail.size() <= 160
+        && data.location is string && data.location.size() <= 120
+        && data.linkExpiryHours is number && data.linkExpiryHours >= 1 && data.linkExpiryHours <= 8760
+        && data.maxDownloadsPerPurchase is number && data.maxDownloadsPerPurchase >= 1 && data.maxDownloadsPerPurchase <= 50
+        && (!('fallbackUgxPerUsd' in data) || (data.fallbackUgxPerUsd is number && data.fallbackUgxPerUsd >= 1000 && data.fallbackUgxPerUsd <= 15000))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() > 3
+        && data.email.size() <= 160
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.updatedAt == request.time;
+    }
+
+    // Public Storefront Catalog Collections (Read-only for visitors, verified admin writes)
+    match /books/{bookId} {
+      allow get: if isValidId(bookId);
+      allow list: if true;
+      allow create: if isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && isAdmin();
+      allow update: if isValidId(bookId) && isValidBook(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly([
+        'title', 'subtitle', 'author', 'isOwnPublication', 'category',
+        'description', 'summary', 'previewExcerpt', 'priceUgx', 'compareAtPriceUgx',
+        'format', 'pages', 'language', 'isbn', 'publishedYear', 'coverUrl',
+        'featured', 'bestseller', 'newArrival', 'hasPdf', 'downloadCount',
+        'rating', 'reviewCount', 'updatedAt'
+      ]) && isAdmin();
+      allow delete: if isValidId(bookId) && isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == categoryId && isAdmin();
+      allow update: if isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'order', 'updatedAt']) && isAdmin();
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /coupons/{couponId} {
+      allow get: if isValidId(couponId);
+      allow list: if true;
+      allow create: if isValidId(couponId) && isValidCoupon(incoming()) && incoming().id == couponId && isAdmin();
+      allow update: if isValidId(couponId) && isValidCoupon(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly([
+        'code', 'title', 'description', 'discountType', 'discountValue',
+        'minOrderUgx', 'maxUses', 'usedCount', 'active', 'expiresAt', 'updatedAt'
+      ]) && isAdmin();
+      allow delete: if isValidId(couponId) && isAdmin();
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId);
+      allow list: if true;
+      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming()) && incoming().id == testimonialId && isAdmin();
+      allow update: if isValidId(testimonialId) && isValidTestimonial(incoming()) && incoming().id == existing().id && incoming().diff(existing()).affectedKeys().hasOnly([
+        'name', 'role', 'location', 'quote', 'rating', 'bookTitle', 'updatedAt'
+      ]) && isAdmin();
+      allow delete: if isValidId(testimonialId) && isAdmin();
+    }
+
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && isAdmin();
+      allow update: if isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly([
+        'announcementEnabled', 'announcementText', 'announcementCta',
+        'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
+        'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
+        'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
+        'facebookUrl', 'instagramUrl', 'footerDescription',
+        'footerPaymentLine', 'footerCopyright', 'updatedAt'
+      ]) && isAdmin();
+      allow delete: if isValidId(docId) && docId == 'main' && isAdmin();
+    }
+
+    match /settings/{docId} {
+      allow get: if isValidId(docId) && docId == 'store';
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'store' && isValidStoreSettings(incoming()) && isAdmin();
+      allow update: if isValidId(docId) && docId == 'store' && isValidStoreSettings(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly([
+        'storeName', 'mtnPhone', 'airtelPhone', 'supportEmail',
+        'location', 'linkExpiryHours', 'maxDownloadsPerPurchase',
+        'fallbackUgxPerUsd', 'updatedAt'
+      ]) && isAdmin();
+      allow delete: if isValidId(docId) && docId == 'store' && isAdmin();
+    }
+
+    // PII-Isolated Customer Private Profile
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && docId == 'info'
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserPrivateInfo(incoming(), userId)
+        && incoming().email == request.auth.token.email;
+      allow update: if isValidId(userId)
+        && docId == 'info'
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserPrivateInfo(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Trusted Admin Directory (Console/Server Managed)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Startup Connection Check
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

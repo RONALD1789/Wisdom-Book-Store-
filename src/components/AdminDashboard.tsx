@@ -1,0 +1,3324 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { signInWithPopup, type User } from 'firebase/auth';
+import {
+  AlertCircle,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
+  Download,
+  FolderKanban,
+  LayoutTemplate,
+  Loader2,
+  Lock,
+  Mail,
+  MessageSquareQuote,
+  Pencil,
+  Plus,
+  Receipt,
+  Settings,
+  Tag,
+  Trash2,
+  Upload,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { apiFetch, apiUploadWithProgress } from '../lib/api.ts';
+import { formatUgx } from '../lib/currency.ts';
+import { auth, googleProvider } from '../lib/firebase.ts';
+import {
+  deleteBookDoc,
+  ensureFirestoreCollectionsSynced,
+  syncAllCollectionsToFirestore,
+  syncBookDoc,
+  syncSettingsDoc,
+  syncSiteContentDoc,
+} from '../lib/firestoreSync.ts';
+import { BrandLogo } from './BrandLogo.tsx';
+import {
+  type Book,
+  type BookCategory,
+  type BookFormat,
+  type Coupon,
+  type CustomerSummary,
+  type DownloadLog,
+  type Order,
+  type PaymentConfigStatus,
+  type SiteContent,
+  type StoreSettings,
+  type Testimonial,
+} from '../types.ts';
+
+interface AdminOverviewData {
+  stats: {
+    totalRevenueUgx: number;
+    paidOrdersCount: number;
+    totalOrdersCount: number;
+    totalBooks: number;
+    totalCustomers: number;
+    totalDownloads: number;
+    activeCoupons: number;
+  };
+  revenueSeries: { date: string; revenueUgx: number; orders: number }[];
+  revenueByCategory: { category: string; revenueUgx: number }[];
+  books: Book[];
+  categories: string[];
+  testimonials: Testimonial[];
+  siteContent: SiteContent;
+  orders: Order[];
+  coupons: Coupon[];
+  customers: CustomerSummary[];
+  downloadLogs: DownloadLog[];
+  settings: StoreSettings;
+  paymentConfig: PaymentConfigStatus;
+}
+
+type AdminTab =
+  | 'overview'
+  | 'site'
+  | 'books'
+  | 'categories'
+  | 'testimonials'
+  | 'orders'
+  | 'coupons'
+  | 'customers'
+  | 'downloads'
+  | 'settings';
+
+const COLOR_PRESETS = [
+  { label: 'Classic Navy & Gold', primary: '#0B1F3A', accent: '#C6973F' },
+  { label: 'Royal Midnight & Amber', primary: '#0F172A', accent: '#D97706' },
+  { label: 'Deep Forest & Gold', primary: '#0E2A22', accent: '#C6973F' },
+  { label: 'Charcoal & Bronze', primary: '#1C1F26', accent: '#B88B4A' },
+];
+
+const PDF_CHUNK_SIZE = 4 * 1024 * 1024; // 4MB chunks for large PDFs
+const MAX_PDF_UPLOAD_BYTES = 100 * 1024 * 1024; // 100MB max PDF
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+async function hasPdfSignature(file: File): Promise<boolean> {
+  try {
+    const slice = await file.slice(0, 1024).arrayBuffer();
+    const bytes = new Uint8Array(slice);
+    // Search for ASCII "%PDF-" (0x25, 0x50, 0x44, 0x46, 0x2D)
+    for (let i = 0; i <= bytes.length - 5; i++) {
+      if (
+        bytes[i] === 0x25 &&
+        bytes[i + 1] === 0x50 &&
+        bytes[i + 2] === 0x44 &&
+        bytes[i + 3] === 0x46 &&
+        bytes[i + 4] === 0x2d
+      ) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return true; // fall back to server-side validation if browser blocks slicing
+  }
+}
+
+interface AdminDashboardProps {
+  user: User | null;
+  authReady: boolean;
+  onCatalogMutated: () => void;
+}
+
+export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashboardProps) {
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Site Content editor state
+  const [contentDraft, setContentDraft] = useState<SiteContent | null>(null);
+  const [heroImageFile, setHeroImageFile] = useState<File | null>(null);
+  const [logoImageFile, setLogoImageFile] = useState<File | null>(null);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string>('');
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoStatus, setLogoStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const heroVideoInputRef = useRef<HTMLInputElement | null>(null);
+  const [heroVideoUploading, setHeroVideoUploading] = useState(false);
+  const [heroVideoProgress, setHeroVideoProgress] = useState<{
+    percent: number;
+    loaded: number;
+    total: number;
+    stage: 'idle' | 'uploading' | 'processing' | 'done';
+    label: string;
+  }>({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+  const [heroVideoStatus, setHeroVideoStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [heroVideoInfo, setHeroVideoInfo] = useState<{ width: number; height: number } | null>(null);
+  const [heroVideoFitSaving, setHeroVideoFitSaving] = useState(false);
+  const [contentSaving, setContentSaving] = useState(false);
+
+  // Categories editor state
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [editingCategory, setEditingCategory] = useState<{ oldName: string; newName: string } | null>(null);
+
+  // Testimonials editor state
+  const [testimonialForm, setTestimonialForm] = useState({
+    id: '',
+    name: '',
+    role: '',
+    location: '',
+    quote: '',
+    rating: 5,
+    bookTitle: '',
+  });
+
+  // Book editor modal state
+  const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [bookModalOpen, setBookModalOpen] = useState(false);
+  const [bookSaving, setBookSaving] = useState(false);
+  const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
+  const [confirmDeleteBookId, setConfirmDeleteBookId] = useState<string | null>(null);
+  const [confirmDeleteModal, setConfirmDeleteModal] = useState(false);
+  const [bookForm, setBookForm] = useState({
+    title: '',
+    subtitle: '',
+    author: '',
+    category: 'Digital E-books' as BookCategory,
+    description: '',
+    summary: '',
+    previewExcerpt: '',
+    priceUgx: '35000',
+    compareAtPriceUgx: '',
+    format: 'Digital PDF' as BookFormat,
+    pages: '180',
+    language: 'English',
+    isbn: '',
+    publishedYear: String(new Date().getFullYear()),
+    isOwnPublication: false,
+    featured: false,
+    bestseller: false,
+    newArrival: true,
+  });
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [bookModalError, setBookModalError] = useState('');
+  const [uploadProgress, setUploadProgress] = useState<{
+    percent: number;
+    loaded: number;
+    total: number;
+    stage: 'idle' | 'uploading' | 'processing' | 'done';
+    label: string;
+  }>({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Coupon form state
+  const [couponForm, setCouponForm] = useState({
+    code: '',
+    title: '',
+    description: '',
+    discountType: 'percent' as 'percent' | 'fixed_ugx',
+    discountValue: '15',
+    minOrderUgx: '0',
+    maxUses: '250',
+  });
+
+  // Settings draft
+  const [settingsDraft, setSettingsDraft] = useState<StoreSettings | null>(null);
+  const [syncingCollections, setSyncingCollections] = useState(false);
+  const [collectionSyncNote, setCollectionSyncNote] = useState('');
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(''), 3200);
+  };
+
+  const loadOverview = useCallback(async () => {
+    if (!authReady || !user) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiFetch<AdminOverviewData>('/api/admin/overview', {}, true);
+      setData(res);
+      setSettingsDraft(res.settings);
+      setContentDraft(res.siteContent);
+      // Automatically create and seed any missing Firestore collections once per verified admin session
+      ensureFirestoreCollectionsSynced(user, res)
+        .then(({ initialized }) => {
+          if (initialized) {
+            setCollectionSyncNote('All Firestore collections initialized automatically.');
+            showNotice('All bookstore collections are initialized and synced.');
+          }
+        })
+        .catch(() => {});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load admin dashboard.');
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [authReady, user]);
+
+  useEffect(() => {
+    loadOverview().catch(() => {});
+  }, [loadOverview]);
+
+  const handleSignIn = async () => {
+    setSigningIn(true);
+    setError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in canceled.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!logoImageFile) {
+      setLogoPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(logoImageFile);
+    setLogoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoImageFile]);
+
+  const prepareLogoFile = async (file: File): Promise<File> => {
+    const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+    if (isSvg) {
+      throw new Error('SVG files are not supported. Please upload a PNG, JPG, or WebP logo.');
+    }
+    const isSupportedMime = /^image\/(png|jpeg|jpg|webp|gif|bmp)$/i.test(file.type || '');
+    const isSupportedExt = /\.(png|jpe?g|webp|gif|jfif|bmp)$/i.test(file.name || '');
+    if (!isSupportedMime && !isSupportedExt) {
+      throw new Error('Please choose a PNG, JPG, or WebP image file.');
+    }
+
+    // Keep standard PNG/JPG/WebP under 2.5MB untouched to preserve exact transparency & crispness
+    const isNativeSafe = /^image\/(png|jpeg|webp)$/i.test(file.type || '');
+    if (isNativeSafe && file.size <= 2.5 * 1024 * 1024) {
+      return file;
+    }
+
+    // Re-encode oversized or alternate raster formats (e.g. GIF/BMP/5MB+ Canva exports) to PNG/WebP
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not read the selected image file.'));
+        el.src = objectUrl;
+      });
+      const maxDim = 1024;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((img.width || 256) * scale));
+      canvas.height = Math.max(1, Math.round((img.height || 256) * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Image processing is not available in this browser.');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/png', 0.92)
+      );
+      if (!blob) throw new Error('Failed to prepare logo image.');
+      const baseName = (file.name || 'logo').replace(/\.[^.]+$/, '') || 'logo';
+      return new File([blob], `${baseName}.png`, { type: 'image/png' });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+
+  const uploadLogoImmediately = async (rawFile: File) => {
+    setLogoUploading(true);
+    setLogoStatus(null);
+    setError('');
+    try {
+      const readyFile = await prepareLogoFile(rawFile);
+      setLogoImageFile(readyFile);
+      const fd = new FormData();
+      fd.append('logoImage', readyFile);
+
+      const res = await apiFetch<{ logoUrl: string; siteContent: SiteContent }>(
+        '/api/admin/logo',
+        { method: 'POST', body: fd },
+        true
+      );
+      setContentDraft(res.siteContent);
+      setData((prev) => (prev ? { ...prev, siteContent: res.siteContent } : prev));
+      setLogoImageFile(null);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+      setLogoStatus({
+        type: 'success',
+        message: 'Logo saved! It is now live in your header and footer.',
+      });
+      showNotice('Website logo saved live.');
+      syncSiteContentDoc(user, res.siteContent).catch(() => {});
+      onCatalogMutated();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to upload logo.';
+      setLogoStatus({ type: 'error', message: msg });
+      setError(msg);
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const handleResetLogo = async () => {
+    setLogoUploading(true);
+    setLogoStatus(null);
+    setError('');
+    try {
+      const res = await apiFetch<{ logoUrl: string; siteContent: SiteContent }>(
+        '/api/admin/logo',
+        { method: 'DELETE' },
+        true
+      );
+      setContentDraft(res.siteContent);
+      setData((prev) => (prev ? { ...prev, siteContent: res.siteContent } : prev));
+      setLogoImageFile(null);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+      setLogoStatus({
+        type: 'success',
+        message: 'Reset to the default Wisdom Book Store emblem.',
+      });
+      showNotice('Website logo reset to default.');
+      syncSiteContentDoc(user, res.siteContent).catch(() => {});
+      onCatalogMutated();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to reset logo.';
+      setLogoStatus({ type: 'error', message: msg });
+      setError(msg);
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  // --- Site Content Save ---
+  const handleSaveSiteContent = async (e: React.FormEvent, resetField?: 'hero' | 'logo') => {
+    e.preventDefault();
+    if (!contentDraft) return;
+    if (resetField === 'logo') {
+      await handleResetLogo();
+      return;
+    }
+    setContentSaving(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      Object.entries(contentDraft).forEach(([k, v]) => {
+        if (k === 'trustItems') {
+          fd.append(k, JSON.stringify(v));
+        } else if (k !== 'heroImageUrl' && k !== 'heroVideoUrl' && k !== 'logoUrl') {
+          fd.append(k, String(v));
+        }
+      });
+      if (resetField === 'hero') {
+        fd.append('resetHeroImage', 'true');
+      } else if (heroImageFile) {
+        fd.append('heroImage', heroImageFile);
+      }
+
+      if (logoImageFile) {
+        fd.append('logoImage', logoImageFile);
+      }
+
+      const saved = await apiFetch<{ siteContent: SiteContent }>(
+        '/api/admin/site-content',
+        { method: 'PUT', body: fd },
+        true
+      );
+      if (saved?.siteContent) {
+        syncSiteContentDoc(user, saved.siteContent).catch(() => {});
+      }
+      setHeroImageFile(null);
+      setLogoImageFile(null);
+      showNotice(
+        resetField === 'hero'
+          ? 'Hero banner reset to the default image.'
+          : 'Website content and appearance saved live.'
+      );
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save site content.');
+    } finally {
+      setContentSaving(false);
+    }
+  };
+
+  // --- Hero Banner Video Upload & Remove (looping autoplay video) ---
+  const handleHeroVideoUpload = async (file: File | null) => {
+    if (!file) return;
+    setHeroVideoStatus(null);
+    if (file.size <= 0) {
+      setHeroVideoStatus({ type: 'error', message: 'The selected video file is empty.' });
+      if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
+      return;
+    }
+    if (file.size > MAX_PDF_UPLOAD_BYTES) {
+      setHeroVideoStatus({
+        type: 'error',
+        message: `This video is ${formatFileSize(file.size)}. Maximum allowed size is 100 MB.`,
+      });
+      if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
+      return;
+    }
+    const ext = file.name.toLowerCase();
+    const validType =
+      /^video\/(mp4|x-m4v|webm|quicktime|x-matroska|x-msvideo|avi|ogg)$/i.test(file.type || '') ||
+      /\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/i.test(ext);
+    if (!validType) {
+      setHeroVideoStatus({
+        type: 'error',
+        message: 'Please select a valid video file (.mp4, .m4v, .webm, .mov, .mkv, .avi, or .ogv).',
+      });
+      if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
+      return;
+    }
+
+    setHeroVideoUploading(true);
+    try {
+      let updatedSiteContent: SiteContent | undefined;
+
+      if (file.size > PDF_CHUNK_SIZE) {
+        const totalChunks = Math.ceil(file.size / PDF_CHUNK_SIZE);
+        setHeroVideoProgress({
+          percent: 0,
+          loaded: 0,
+          total: file.size,
+          stage: 'uploading',
+          label: `Preparing banner video (${formatFileSize(file.size)})...`,
+        });
+
+        const { uploadId } = await apiFetch<{ uploadId: string }>(
+          '/api/admin/hero-video/init',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              fileSize: file.size,
+              totalChunks,
+              fileName: file.name,
+              mimeType: file.type,
+            }),
+          },
+          true
+        );
+
+        try {
+          for (let i = 0; i < totalChunks; i++) {
+            const start = i * PDF_CHUNK_SIZE;
+            const end = Math.min(file.size, start + PDF_CHUNK_SIZE);
+            const chunkFd = new FormData();
+            chunkFd.append('uploadId', uploadId);
+            chunkFd.append('chunkIndex', String(i));
+            chunkFd.append('chunk', file.slice(start, end), `part-${i}`);
+
+            await apiUploadWithProgress(
+              '/api/admin/hero-video/chunk',
+              chunkFd,
+              'POST',
+              (p) => {
+                const loaded = Math.min(file.size, start + p.loaded);
+                const percent = Math.min(99, Math.round((loaded / file.size) * 100));
+                setHeroVideoProgress({
+                  percent,
+                  loaded,
+                  total: file.size,
+                  stage: 'uploading',
+                  label: `Uploading banner video (part ${i + 1} of ${totalChunks})...`,
+                });
+              },
+              true
+            );
+          }
+
+          setHeroVideoProgress({
+            percent: 99,
+            loaded: file.size,
+            total: file.size,
+            stage: 'processing',
+            label: 'Optimizing video for all browsers...',
+          });
+
+          const done = await apiFetch<{
+            heroVideoUrl: string;
+            siteContent: SiteContent;
+            videoMeta?: { optimized?: boolean; width?: number; height?: number };
+          }>(
+            '/api/admin/hero-video/complete',
+            {
+              method: 'POST',
+              body: JSON.stringify({ uploadId }),
+            },
+            true
+          );
+          updatedSiteContent = done.siteContent;
+          if (done.videoMeta?.width && done.videoMeta?.height) {
+            setHeroVideoInfo({ width: done.videoMeta.width, height: done.videoMeta.height });
+          }
+        } catch (err) {
+          apiFetch(`/api/admin/hero-video/upload/${encodeURIComponent(uploadId)}`, {
+            method: 'DELETE',
+          }, true).catch(() => {});
+          throw err;
+        }
+      } else {
+        const fd = new FormData();
+        fd.append('heroVideo', file);
+        setHeroVideoProgress({
+          percent: 0,
+          loaded: 0,
+          total: file.size,
+          stage: 'uploading',
+          label: 'Uploading banner video...',
+        });
+
+        const done = await apiUploadWithProgress<{
+          heroVideoUrl: string;
+          siteContent: SiteContent;
+          videoMeta?: { optimized?: boolean; width?: number; height?: number };
+        }>(
+          '/api/admin/hero-video',
+          fd,
+          'POST',
+          (p) => {
+            setHeroVideoProgress({
+              percent: p.percent,
+              loaded: p.loaded,
+              total: p.total,
+              stage: p.percent >= 100 ? 'processing' : 'uploading',
+              label:
+                p.percent >= 100
+                  ? 'Optimizing video for all browsers...'
+                  : 'Uploading banner video...',
+            });
+          },
+          true
+        );
+        updatedSiteContent = done.siteContent;
+        if (done.videoMeta?.width && done.videoMeta?.height) {
+          setHeroVideoInfo({ width: done.videoMeta.width, height: done.videoMeta.height });
+        }
+      }
+
+      if (updatedSiteContent) {
+        setContentDraft(updatedSiteContent);
+        syncSiteContentDoc(user, updatedSiteContent).catch(() => {});
+      }
+      setHeroVideoProgress({
+        percent: 100,
+        loaded: file.size,
+        total: file.size,
+        stage: 'done',
+        label: 'Banner video live & looping!',
+      });
+      setHeroVideoStatus({
+        type: 'success',
+        message: 'Banner video optimized and saved! Visitors will see it playing automatically on a continuous loop.',
+      });
+      onCatalogMutated();
+      await loadOverview();
+    } catch (err) {
+      setHeroVideoProgress({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+      setHeroVideoStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to upload banner video.',
+      });
+    } finally {
+      setHeroVideoUploading(false);
+      if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
+    }
+  };
+
+  const handleHeroVideoFitChange = async (fit: 'auto' | 'contain' | 'cover') => {
+    if (!contentDraft || heroVideoFitSaving) return;
+    setHeroVideoFitSaving(true);
+    setHeroVideoStatus(null);
+    const previousFit = contentDraft.heroVideoFit || 'auto';
+    setContentDraft({ ...contentDraft, heroVideoFit: fit });
+    try {
+      const res = await apiFetch<{ siteContent: SiteContent }>(
+        '/api/admin/site-content',
+        {
+          method: 'PUT',
+          body: JSON.stringify({ heroVideoFit: fit }),
+        },
+        true
+      );
+      if (res?.siteContent) {
+        setContentDraft(res.siteContent);
+        syncSiteContentDoc(user, res.siteContent).catch(() => {});
+      }
+      setHeroVideoStatus({
+        type: 'success',
+        message:
+          fit === 'auto'
+            ? 'Display fit set to Auto Fit — portrait, square, and widescreen videos adjust cleanly.'
+            : fit === 'contain'
+            ? 'Display fit set to Show Full Video — the entire video frame stays visible with no cropping.'
+            : 'Display fit set to Fill Frame — the video fills the entire banner edge to edge.',
+      });
+      onCatalogMutated();
+    } catch (err) {
+      setContentDraft((prev) => (prev ? { ...prev, heroVideoFit: previousFit } : prev));
+      setHeroVideoStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update video display fit.',
+      });
+    } finally {
+      setHeroVideoFitSaving(false);
+    }
+  };
+
+  const handleRemoveHeroVideo = async () => {
+    setHeroVideoUploading(true);
+    setHeroVideoStatus(null);
+    try {
+      const done = await apiFetch<{ heroVideoUrl: string; siteContent: SiteContent }>(
+        '/api/admin/hero-video',
+        { method: 'DELETE' },
+        true
+      );
+      if (done?.siteContent) {
+        setContentDraft(done.siteContent);
+        syncSiteContentDoc(user, done.siteContent).catch(() => {});
+      }
+      setHeroVideoInfo(null);
+      setHeroVideoProgress({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+      setHeroVideoStatus({
+        type: 'success',
+        message: 'Banner video removed. Showing the banner image instead.',
+      });
+      onCatalogMutated();
+      await loadOverview();
+    } catch (err) {
+      setHeroVideoStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to remove banner video.',
+      });
+    } finally {
+      setHeroVideoUploading(false);
+    }
+  };
+
+  // --- Categories CRUD ---
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+    setError('');
+    try {
+      await apiFetch(
+        '/api/admin/categories',
+        { method: 'POST', body: JSON.stringify({ name: newCategoryName.trim() }) },
+        true
+      );
+      setNewCategoryName('');
+      showNotice('Category added.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add category.');
+    }
+  };
+
+  const handleRenameCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCategory) return;
+    setError('');
+    try {
+      await apiFetch(
+        '/api/admin/categories',
+        { method: 'PUT', body: JSON.stringify(editingCategory) },
+        true
+      );
+      setEditingCategory(null);
+      showNotice('Category renamed and synced to existing books.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to rename category.');
+    }
+  };
+
+  const handleDeleteCategory = async (name: string) => {
+    setError('');
+    try {
+      await apiFetch(
+        `/api/admin/categories/${encodeURIComponent(name)}`,
+        { method: 'DELETE' },
+        true
+      );
+      showNotice(`Deleted category "${name}".`);
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete category.');
+    }
+  };
+
+  // --- Testimonials CRUD ---
+  const handleSaveTestimonial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    try {
+      const payload = {
+        name: testimonialForm.name,
+        role: testimonialForm.role,
+        location: testimonialForm.location,
+        quote: testimonialForm.quote,
+        rating: Number(testimonialForm.rating),
+        bookTitle: testimonialForm.bookTitle,
+      };
+      if (testimonialForm.id) {
+        await apiFetch(
+          `/api/admin/testimonials/${encodeURIComponent(testimonialForm.id)}`,
+          { method: 'PUT', body: JSON.stringify(payload) },
+          true
+        );
+        showNotice('Testimonial updated.');
+      } else {
+        await apiFetch('/api/admin/testimonials', { method: 'POST', body: JSON.stringify(payload) }, true);
+        showNotice('Testimonial published.');
+      }
+      setTestimonialForm({ id: '', name: '', role: '', location: '', quote: '', rating: 5, bookTitle: '' });
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save testimonial.');
+    }
+  };
+
+  const handleDeleteTestimonial = async (id: string) => {
+    try {
+      await apiFetch(`/api/admin/testimonials/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+      showNotice('Testimonial removed.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete testimonial.');
+    }
+  };
+
+  // --- Books CRUD ---
+  const resetBookUploadState = () => {
+    setPdfFile(null);
+    setCoverFile(null);
+    setBookModalError('');
+    setUploadProgress({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+    if (pdfInputRef.current) pdfInputRef.current.value = '';
+  };
+
+  const openCreateBook = () => {
+    setEditingBook(null);
+    setConfirmDeleteModal(false);
+    setBookForm({
+      title: '',
+      subtitle: '',
+      author: '',
+      category: data?.categories?.[0] || 'Digital E-books',
+      description: '',
+      summary: '',
+      previewExcerpt: '',
+      priceUgx: '35000',
+      compareAtPriceUgx: '',
+      format: 'Digital PDF',
+      pages: '180',
+      language: 'English',
+      isbn: '',
+      publishedYear: String(new Date().getFullYear()),
+      isOwnPublication: true,
+      featured: false,
+      bestseller: false,
+      newArrival: true,
+    });
+    resetBookUploadState();
+    setBookModalOpen(true);
+  };
+
+  const openEditBook = (book: Book) => {
+    setEditingBook(book);
+    setConfirmDeleteModal(false);
+    setBookForm({
+      title: book.title,
+      subtitle: book.subtitle || '',
+      author: book.author,
+      category: book.category,
+      description: book.description,
+      summary: book.summary,
+      previewExcerpt: book.previewExcerpt,
+      priceUgx: String(book.priceUgx),
+      compareAtPriceUgx: book.compareAtPriceUgx ? String(book.compareAtPriceUgx) : '',
+      format: book.format,
+      pages: String(book.pages),
+      language: book.language || 'English',
+      isbn: book.isbn || '',
+      publishedYear: String(book.publishedYear || new Date().getFullYear()),
+      isOwnPublication: book.isOwnPublication,
+      featured: book.featured,
+      bestseller: book.bestseller,
+      newArrival: book.newArrival,
+    });
+    resetBookUploadState();
+    setBookModalOpen(true);
+  };
+
+  const handlePdfFileChange = async (file: File | null) => {
+    setBookModalError('');
+    setUploadProgress({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+    if (!file) {
+      setPdfFile(null);
+      return;
+    }
+    if (file.size <= 0) {
+      setPdfFile(null);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
+      setBookModalError('The selected PDF file appears to be empty.');
+      return;
+    }
+    if (file.size > MAX_PDF_UPLOAD_BYTES) {
+      setPdfFile(null);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
+      setBookModalError(
+        `This PDF is ${formatFileSize(file.size)}. Maximum allowed size is 100 MB.`
+      );
+      return;
+    }
+    const validSig = await hasPdfSignature(file);
+    if (!validSig) {
+      setPdfFile(null);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
+      setBookModalError('Please choose a valid PDF document (.pdf).');
+      return;
+    }
+    setPdfFile(file);
+  };
+
+  const uploadPdfInChunks = async (bookId: string, file: File): Promise<Book> => {
+    const totalChunks = Math.ceil(file.size / PDF_CHUNK_SIZE);
+    setUploadProgress({
+      percent: 0,
+      loaded: 0,
+      total: file.size,
+      stage: 'uploading',
+      label: `Preparing PDF upload (${formatFileSize(file.size)})...`,
+    });
+
+    const { uploadId } = await apiFetch<{ uploadId: string }>(
+      `/api/admin/books/${encodeURIComponent(bookId)}/pdf-upload/init`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ fileSize: file.size, totalChunks }),
+      },
+      true
+    );
+
+    try {
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * PDF_CHUNK_SIZE;
+        const end = Math.min(file.size, start + PDF_CHUNK_SIZE);
+        const chunkBlob = file.slice(start, end);
+        const chunkFd = new FormData();
+        chunkFd.append('uploadId', uploadId);
+        chunkFd.append('chunkIndex', String(i));
+        chunkFd.append('chunk', chunkBlob, `part-${i}.pdf`);
+
+        await apiUploadWithProgress(
+          `/api/admin/books/${encodeURIComponent(bookId)}/pdf-upload/chunk`,
+          chunkFd,
+          'POST',
+          (p) => {
+            const loaded = Math.min(file.size, start + p.loaded);
+            const rawPercent = file.size > 0 ? Math.round((loaded / file.size) * 100) : 0;
+            const percent = Math.min(99, rawPercent);
+            setUploadProgress({
+              percent,
+              loaded,
+              total: file.size,
+              stage: 'uploading',
+              label: `Uploading PDF (part ${i + 1} of ${totalChunks})...`,
+            });
+          },
+          true
+        );
+      }
+
+      setUploadProgress({
+        percent: 99,
+        loaded: file.size,
+        total: file.size,
+        stage: 'processing',
+        label: 'Finalizing & securing PDF...',
+      });
+
+      const finished = await apiFetch<{ book: Book }>(
+        `/api/admin/books/${encodeURIComponent(bookId)}/pdf-upload/complete`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ uploadId }),
+        },
+        true
+      );
+      return finished.book;
+    } catch (err) {
+      apiFetch(
+        `/api/admin/books/${encodeURIComponent(bookId)}/pdf-upload/${encodeURIComponent(uploadId)}`,
+        { method: 'DELETE' },
+        true
+      ).catch(() => {});
+      throw err;
+    }
+  };
+
+  const handleSaveBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBookSaving(true);
+    setBookModalError('');
+    setError('');
+
+    const useChunkedPdf = Boolean(pdfFile && pdfFile.size > PDF_CHUNK_SIZE);
+    let activeBook = editingBook;
+    let isNewlyCreated = !editingBook;
+
+    try {
+      const fd = new FormData();
+      Object.entries(bookForm).forEach(([k, v]) => fd.append(k, String(v)));
+      if (coverFile) fd.append('cover', coverFile);
+
+      if (useChunkedPdf) {
+        if (!activeBook) {
+          fd.append('skipStarterPdf', 'true');
+        }
+        setUploadProgress({
+          percent: 0,
+          loaded: 0,
+          total: pdfFile ? pdfFile.size : 0,
+          stage: 'processing',
+          label: 'Saving book details...',
+        });
+
+        const savedMeta = activeBook
+          ? await apiUploadWithProgress<{ book: Book }>(
+              `/api/admin/books/${encodeURIComponent(activeBook.id)}`,
+              fd,
+              'PUT',
+              undefined,
+              true
+            )
+          : await apiUploadWithProgress<{ book: Book }>(
+              '/api/admin/books',
+              fd,
+              'POST',
+              undefined,
+              true
+            );
+
+        activeBook = savedMeta.book;
+        // Keep editingBook pointing to the saved record so retry won't duplicate it
+        setEditingBook(activeBook);
+
+        const finalBook = await uploadPdfInChunks(activeBook.id, pdfFile!);
+        setUploadProgress({
+          percent: 100,
+          loaded: pdfFile!.size,
+          total: pdfFile!.size,
+          stage: 'done',
+          label: 'Book & PDF saved!',
+        });
+        syncBookDoc(user, finalBook).catch(() => {});
+        showNotice(
+          isNewlyCreated
+            ? `Added "${bookForm.title}" with PDF (${formatFileSize(finalBook.pdfSizeBytes || pdfFile!.size)}).`
+            : `Updated "${bookForm.title}" and saved new PDF (${formatFileSize(finalBook.pdfSizeBytes || pdfFile!.size)}).`
+        );
+      } else {
+        if (pdfFile) fd.append('pdf', pdfFile);
+        const totalEstimate = (pdfFile?.size || 0) + (coverFile?.size || 0);
+        if (pdfFile || coverFile) {
+          setUploadProgress({
+            percent: 0,
+            loaded: 0,
+            total: totalEstimate,
+            stage: 'uploading',
+            label: pdfFile ? 'Uploading PDF...' : 'Uploading book cover...',
+          });
+        } else {
+          setUploadProgress({
+            percent: 100,
+            loaded: 0,
+            total: 0,
+            stage: 'processing',
+            label: 'Saving book details...',
+          });
+        }
+
+        const saved = await apiUploadWithProgress<{ book: Book }>(
+          activeBook
+            ? `/api/admin/books/${encodeURIComponent(activeBook.id)}`
+            : '/api/admin/books',
+          fd,
+          activeBook ? 'PUT' : 'POST',
+          (pdfFile || coverFile)
+            ? (p) => {
+                if (p.percent >= 100) {
+                  setUploadProgress({
+                    percent: 100,
+                    loaded: p.total,
+                    total: p.total,
+                    stage: 'processing',
+                    label: 'Processing & saving book...',
+                  });
+                } else {
+                  setUploadProgress({
+                    percent: p.percent,
+                    loaded: p.loaded,
+                    total: p.total,
+                    stage: 'uploading',
+                    label: pdfFile ? 'Uploading PDF...' : 'Uploading book cover...',
+                  });
+                }
+              }
+            : undefined,
+          true
+        );
+
+        setUploadProgress({
+          percent: 100,
+          loaded: totalEstimate,
+          total: totalEstimate,
+          stage: 'done',
+          label: 'Saved successfully!',
+        });
+        if (saved?.book) syncBookDoc(user, saved.book).catch(() => {});
+        showNotice(
+          isNewlyCreated
+            ? `Added "${bookForm.title}" to the bookstore.`
+            : `Updated "${bookForm.title}".`
+        );
+      }
+
+      await new Promise((r) => setTimeout(r, 350));
+      setBookModalOpen(false);
+      resetBookUploadState();
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save book.';
+      setBookModalError(msg);
+      setUploadProgress({ percent: 0, loaded: 0, total: 0, stage: 'idle', label: '' });
+      if (isNewlyCreated && activeBook) {
+        setBookModalError(
+          `Book details were saved, but the PDF upload failed: ${msg} Click "Save Changes" to retry uploading the PDF.`
+        );
+      }
+    } finally {
+      setBookSaving(false);
+    }
+  };
+
+  const handleDeleteBook = async (book: Book) => {
+    setDeletingBookId(book.id);
+    setError('');
+    try {
+      await apiFetch(`/api/admin/books/${encodeURIComponent(book.id)}`, { method: 'DELETE' }, true);
+      deleteBookDoc(user, book.id).catch(() => {});
+      setConfirmDeleteBookId(null);
+      setConfirmDeleteModal(false);
+      if (editingBook?.id === book.id) {
+        setBookModalOpen(false);
+        setEditingBook(null);
+      }
+      showNotice(`Removed "${book.title}".`);
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete book.');
+    } finally {
+      setDeletingBookId(null);
+    }
+  };
+
+  // --- Orders ---
+  const handleUpdateOrderStatus = async (orderId: string, status: Order['status']) => {
+    setError('');
+    try {
+      await apiFetch(
+        `/api/admin/orders/${encodeURIComponent(orderId)}/status`,
+        { method: 'PUT', body: JSON.stringify({ status }) },
+        true
+      );
+      showNotice(
+        status === 'paid'
+          ? 'Order marked paid and PDF download links issued.'
+          : `Order status updated to ${status}.`
+      );
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update order status.');
+    }
+  };
+
+  const handleResendReceipt = async (orderId: string) => {
+    try {
+      const res = await apiFetch<{ emailStatus: string }>(
+        `/api/admin/orders/${encodeURIComponent(orderId)}/resend`,
+        { method: 'POST' },
+        true
+      );
+      showNotice(
+        res.emailStatus === 'sent'
+          ? 'Receipt email resent successfully.'
+          : 'SMTP is not configured yet — configure SMTP env vars to send outbound emails.'
+      );
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to resend receipt.');
+    }
+  };
+
+  // --- Coupons ---
+  const handleCreateCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await apiFetch(
+        '/api/admin/coupons',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...couponForm,
+            discountValue: Number(couponForm.discountValue),
+            minOrderUgx: Number(couponForm.minOrderUgx),
+            maxUses: Number(couponForm.maxUses),
+          }),
+        },
+        true
+      );
+      setCouponForm({
+        code: '',
+        title: '',
+        description: '',
+        discountType: 'percent',
+        discountValue: '15',
+        minOrderUgx: '0',
+        maxUses: '250',
+      });
+      showNotice('Promo code created.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create promo code.');
+    }
+  };
+
+  const handleToggleCoupon = async (c: Coupon) => {
+    try {
+      await apiFetch(
+        `/api/admin/coupons/${encodeURIComponent(c.id)}`,
+        { method: 'PUT', body: JSON.stringify({ active: !c.active }) },
+        true
+      );
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update coupon.');
+    }
+  };
+
+  const handleDeleteCoupon = async (c: Coupon) => {
+    try {
+      await apiFetch(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'DELETE' }, true);
+      showNotice(`Deleted promo code ${c.code}.`);
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete coupon.');
+    }
+  };
+
+  // --- Settings ---
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settingsDraft) return;
+    try {
+      const saved = await apiFetch<{ settings: StoreSettings }>(
+        '/api/admin/settings',
+        { method: 'PUT', body: JSON.stringify(settingsDraft) },
+        true
+      );
+      if (saved?.settings) syncSettingsDoc(user, saved.settings).catch(() => {});
+      showNotice('Store identity and delivery settings saved.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save settings.');
+    }
+  };
+
+  const handleManualCollectionSync = async () => {
+    if (!data) return;
+    setSyncingCollections(true);
+    setCollectionSyncNote('');
+    setError('');
+    try {
+      const summary = await syncAllCollectionsToFirestore(user, data);
+      setCollectionSyncNote(
+        `Synced ${summary.books} books, ${summary.categories} categories, ${summary.coupons} promotions, ${summary.testimonials} testimonials, siteContent, and settings.`
+      );
+      showNotice('All Firestore collections synced successfully.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to sync Firestore collections.');
+    } finally {
+      setSyncingCollections(false);
+    }
+  };
+
+  if (!user || (!data && !loading)) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <div className="rounded-lg border border-[#E6E9EF] bg-white p-8 sm:p-10 shadow-sm space-y-4">
+          <Lock className="h-9 w-9 text-[#9E7426] mx-auto" />
+          <h1 className="font-serif text-3xl font-semibold text-[#0B1F3A]">
+            Store Administrator Access
+          </h1>
+          <p className="text-sm text-[#526074] leading-relaxed">
+            Sign in with the verified administrator account (<span className="font-mono text-xs">wandyakaronald0@gmail.com</span>) to edit every page, image, category, book, testimonial, order, promotion, and store setting.
+          </p>
+          {error && (
+            <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 text-left">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleSignIn}
+            disabled={signingIn}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+          >
+            {signingIn && <Loader2 className="h-4 w-4 animate-spin" />}
+            {user ? 'Switch Account' : 'Sign In as Administrator'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && !data) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-20 text-center text-sm text-[#64748B]">
+        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-3 text-[#0B1F3A]" />
+        Loading administrator dashboard...
+      </div>
+    );
+  }
+
+  const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
+    { id: 'overview', label: 'Reports', icon: BarChart3 },
+    { id: 'site', label: 'Site Content', icon: LayoutTemplate },
+    { id: 'books', label: 'Books & PDFs', icon: BookOpen },
+    { id: 'categories', label: 'Categories', icon: FolderKanban },
+    { id: 'testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+    { id: 'orders', label: 'Orders', icon: Receipt },
+    { id: 'coupons', label: 'Promotions', icon: Tag },
+    { id: 'customers', label: 'Customers', icon: Users },
+    { id: 'downloads', label: 'Downloads', icon: Download },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E6E9EF] pb-6">
+        <div>
+          <p className="text-xs font-semibold text-[#9E7426] tracking-wide">Admin Dashboard</p>
+          <h1 className="mt-1 font-serif text-4xl font-semibold text-[#0B1F3A]">
+            {data?.settings.storeName || 'Wisdom Book Store'} Manager
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={openCreateBook}
+          className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+        >
+          <Plus className="h-4 w-4 text-[#D8AF5E]" />
+          Add New Book
+        </button>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 rounded-md border border-[#CCFBF1] bg-[#F0FDF9] px-4 py-2.5 text-xs font-medium text-[#0F766E]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+      {error && (
+        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-[#E6E9EF] pb-3">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#0B1F3A] text-white'
+                  : 'bg-white border border-[#E2E6EC] text-[#526074] hover:text-[#0B1F3A]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Overview & Reports */}
+      {tab === 'overview' && data && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Total Revenue', value: formatUgx(data.stats.totalRevenueUgx) },
+              { label: 'Paid Orders', value: `${data.stats.paidOrdersCount} / ${data.stats.totalOrdersCount}` },
+              { label: 'Total Books', value: String(data.stats.totalBooks) },
+              { label: 'PDF Downloads', value: String(data.stats.totalDownloads) },
+            ].map((kpi) => (
+              <div key={kpi.label} className="rounded-md border border-[#E6E9EF] bg-white p-5">
+                <p className="text-xs font-medium text-[#64748B]">{kpi.label}</p>
+                <p className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#0B1F3A] tabular-nums">
+                  {kpi.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8 rounded-md border border-[#E6E9EF] bg-white p-6">
+              <h2 className="font-serif text-xl font-semibold text-[#0B1F3A] mb-4">
+                7-Day Revenue Trend (UGX)
+              </h2>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data.revenueSeries}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#64748B' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
+                    <Tooltip formatter={(val: unknown) => [formatUgx(Number(val || 0)), 'Revenue']} />
+                    <Area
+                      type="monotone"
+                      dataKey="revenueUgx"
+                      stroke="#0B1F3A"
+                      strokeWidth={2}
+                      fill="#C6973F"
+                      fillOpacity={0.2}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+              <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+                Revenue by Category
+              </h2>
+              {data.revenueByCategory.length === 0 ? (
+                <p className="text-sm text-[#64748B]">
+                  Sales breakdown will populate automatically as orders are verified.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {data.revenueByCategory.map((row) => (
+                    <div key={row.category} className="flex justify-between text-sm border-b border-[#F0F2F5] pb-2">
+                      <span className="text-[#334155] truncate pr-3">{row.category}</span>
+                      <span className="font-semibold text-[#0B1F3A] tabular-nums shrink-0">
+                        {formatUgx(row.revenueUgx)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Site Content CMS Editor (EDIT EVERYTHING) */}
+      {tab === 'site' && contentDraft && (
+        <form onSubmit={(e) => handleSaveSiteContent(e)} className="space-y-6">
+          {/* Website Logo Upload */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                  Website Logo
+                </h2>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Choose a PNG, JPG, or WebP logo — it uploads and saves automatically to your header and footer.
+                </p>
+              </div>
+              {(contentDraft.logoUrl || logoImageFile) && (
+                <button
+                  type="button"
+                  disabled={logoUploading || contentSaving}
+                  onClick={handleResetLogo}
+                  className="text-xs font-medium text-[#526074] underline hover:text-[#0B1F3A] disabled:opacity-60 cursor-pointer"
+                >
+                  Reset to default logo
+                </button>
+              )}
+            </div>
+
+            {logoStatus && (
+              <div
+                className={`flex items-center gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium ${
+                  logoStatus.type === 'success'
+                    ? 'border-[#CCFBF1] bg-[#F0FDF9] text-[#0F766E]'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                {logoStatus.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                )}
+                <span>{logoStatus.message}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-4 rounded-md border border-[#E2E6EC] bg-white px-4 py-4 flex flex-col gap-1.5 items-start justify-center">
+                <span className="text-[11px] font-medium text-[#64748B]">Header preview (light)</span>
+                <BrandLogo
+                  variant="dark"
+                  storeName={data?.settings.storeName || 'Wisdom Book Store'}
+                  accentColor={contentDraft.accentColor}
+                  logoUrl={logoPreviewUrl || contentDraft.logoUrl}
+                />
+              </div>
+              <div
+                className="md:col-span-4 rounded-md border border-[#0B1F3A]/20 px-4 py-4 flex flex-col gap-1.5 items-start justify-center"
+                style={{ backgroundColor: contentDraft.primaryColor || '#0B1F3A' }}
+              >
+                <span className="text-[11px] font-medium text-white/70">Footer preview (dark)</span>
+                <BrandLogo
+                  variant="light"
+                  storeName={data?.settings.storeName || 'Wisdom Book Store'}
+                  accentColor={contentDraft.accentColor}
+                  logoUrl={logoPreviewUrl || contentDraft.logoUrl}
+                />
+              </div>
+              <div className="md:col-span-4 space-y-2">
+                <label
+                  className={`flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] p-3 text-xs hover:bg-[#F8F9FB] ${
+                    logoUploading ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                    {logoUploading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9E7426]" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                    )}
+                    {logoUploading ? 'Uploading & Saving Logo...' : 'Choose Logo Image'}
+                  </span>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={logoUploading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        uploadLogoImmediately(file).catch(() => {});
+                      }
+                    }}
+                    className="text-[11px]"
+                  />
+                  {contentDraft.logoUrl && !logoUploading && (
+                    <span className="text-[#0F766E] truncate">Custom logo active</span>
+                  )}
+                </label>
+                {logoImageFile && !logoUploading && logoStatus?.type === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => uploadLogoImmediately(logoImageFile)}
+                    className="w-full rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                  >
+                    Retry Upload
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Announcement Bar & Theme Colors */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                  Announcement Banner
+                </h2>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0B1F3A] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contentDraft.announcementEnabled}
+                    onChange={(e) =>
+                      setContentDraft({ ...contentDraft, announcementEnabled: e.target.checked })
+                    }
+                  />
+                  Show top bar
+                </label>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Banner Message</label>
+                <input
+                  value={contentDraft.announcementText}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, announcementText: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Banner Link Text</label>
+                <input
+                  value={contentDraft.announcementCta}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, announcementCta: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                Brand Color Theme
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                {COLOR_PRESETS.map((p) => {
+                  const selected =
+                    contentDraft.primaryColor.toLowerCase() === p.primary.toLowerCase() &&
+                    contentDraft.accentColor.toLowerCase() === p.accent.toLowerCase();
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() =>
+                        setContentDraft({
+                          ...contentDraft,
+                          primaryColor: p.primary,
+                          accentColor: p.accent,
+                        })
+                      }
+                      className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs cursor-pointer ${
+                        selected ? 'border-[#0B1F3A] bg-[#F4F6FA] font-semibold' : 'border-[#E2E6EC]'
+                      }`}
+                    >
+                      <span
+                        className="h-4 w-4 rounded-sm shrink-0 border border-black/10"
+                        style={{ background: `linear-gradient(135deg, ${p.primary} 55%, ${p.accent} 55%)` }}
+                      />
+                      <span className="truncate">{p.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <label className="text-xs text-[#334155] font-semibold">
+                  Primary
+                  <input
+                    type="color"
+                    value={contentDraft.primaryColor}
+                    onChange={(e) => setContentDraft({ ...contentDraft, primaryColor: e.target.value })}
+                    className="mt-1 block h-9 w-full rounded border border-[#DCE1E8] cursor-pointer"
+                  />
+                </label>
+                <label className="text-xs text-[#334155] font-semibold">
+                  Accent
+                  <input
+                    type="color"
+                    value={contentDraft.accentColor}
+                    onChange={(e) => setContentDraft({ ...contentDraft, accentColor: e.target.value })}
+                    className="mt-1 block h-9 w-full rounded border border-[#DCE1E8] cursor-pointer"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Hero Section Editor */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              Homepage Hero Section
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Eyebrow Line</label>
+                <input
+                  value={contentDraft.heroEyebrow}
+                  onChange={(e) => setContentDraft({ ...contentDraft, heroEyebrow: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Search Placeholder</label>
+                <input
+                  value={contentDraft.heroSearchPlaceholder}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, heroSearchPlaceholder: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">Main Headline</label>
+              <input
+                value={contentDraft.heroTitle}
+                onChange={(e) => setContentDraft({ ...contentDraft, heroTitle: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">Subtitle</label>
+              <textarea
+                rows={2}
+                value={contentDraft.heroSubtitle}
+                onChange={(e) => setContentDraft({ ...contentDraft, heroSubtitle: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Primary Button</label>
+                <input
+                  value={contentDraft.heroPrimaryCta}
+                  onChange={(e) => setContentDraft({ ...contentDraft, heroPrimaryCta: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Secondary Button</label>
+                <input
+                  value={contentDraft.heroSecondaryCta}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, heroSecondaryCta: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <label className="flex flex-col gap-1 rounded-md border border-dashed border-[#94A3B8] p-2.5 text-xs cursor-pointer hover:bg-[#F8F9FB]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                  <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                  Upload New Hero Banner
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setHeroImageFile(e.target.files?.[0] || null)}
+                  className="text-[11px]"
+                />
+                {heroImageFile && <span className="text-[#0F766E]">{heroImageFile.name}</span>}
+              </label>
+            </div>
+            <div className="flex items-center gap-4 pt-1">
+              <img
+                src={contentDraft.heroImageUrl}
+                alt="Current hero banner"
+                className="h-16 w-28 object-cover rounded border border-[#E2E6EC]"
+              />
+              <button
+                type="button"
+                onClick={(e) => handleSaveSiteContent(e, 'hero')}
+                className="text-xs font-medium text-[#526074] underline hover:text-[#0B1F3A] cursor-pointer"
+              >
+                Reset to default banner image
+              </button>
+            </div>
+
+            {/* Looping Banner Video */}
+            <div className="mt-4 rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A]">
+                    <Video className="h-4 w-4 text-[#9E7426]" />
+                    Hero Banner Video (Plays Repeatedly)
+                  </h3>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Upload MP4, M4V, WebM, MOV, MKV, AVI, or OGV (up to 100 MB). Videos are automatically converted for every browser and adapt cleanly to portrait, square, and widescreen screens.
+                  </p>
+                </div>
+                {contentDraft.heroVideoUrl && (
+                  <button
+                    type="button"
+                    disabled={heroVideoUploading}
+                    onClick={() => void handleRemoveHeroVideo()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Remove Video
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+                <div className="flex-1 space-y-3">
+                  <label className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] bg-white p-3 text-xs cursor-pointer hover:bg-[#F8F9FB]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                      <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                      {heroVideoUploading
+                        ? 'Uploading & optimizing banner video...'
+                        : 'Choose Banner Video (MP4, MOV, WebM, MKV, AVI, OGV)'}
+                    </span>
+                    <input
+                      ref={heroVideoInputRef}
+                      type="file"
+                      accept="video/mp4,video/x-m4v,video/webm,video/quicktime,video/x-matroska,video/x-msvideo,video/ogg,.mp4,.m4v,.webm,.mov,.mkv,.avi,.ogv"
+                      disabled={heroVideoUploading}
+                      onChange={(e) => {
+                        void handleHeroVideoUpload(e.target.files?.[0] || null);
+                      }}
+                      className="text-[11px] disabled:opacity-50"
+                    />
+                    <span className="text-[11px] text-[#64748B]">
+                      Automatically optimized for fast muted looping playback on mobile & desktop.
+                    </span>
+                  </label>
+
+                  <div className="rounded-md border border-[#E6E9EF] bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#0B1F3A]">Display Fit</p>
+                        <p className="text-[11px] text-[#64748B]">
+                          Choose how vertical, square, or widescreen videos fit inside the banner.
+                        </p>
+                      </div>
+                      <div className="inline-flex rounded-md border border-[#DCE1E8] bg-[#F8F9FB] p-0.5">
+                        {(
+                          [
+                            { id: 'auto', label: 'Auto Fit' },
+                            { id: 'contain', label: 'Show Full Video' },
+                            { id: 'cover', label: 'Fill Frame' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = (contentDraft.heroVideoFit || 'auto') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={heroVideoFitSaving || heroVideoUploading}
+                              onClick={() => void handleHeroVideoFitChange(opt.id)}
+                              className={`rounded-[4px] px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                                active
+                                  ? 'bg-[#0B1F3A] text-white'
+                                  : 'text-[#526074] hover:text-[#0B1F3A]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {contentDraft.heroVideoUrl && (
+                  <div className="shrink-0 space-y-1.5">
+                    <div
+                      className="overflow-hidden rounded-md border border-[#DCE1E8] w-56 h-40 relative flex items-center justify-center"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 45%, #1E3A5F 0%, #0B1F3A 80%)',
+                      }}
+                    >
+                      <video
+                        key={contentDraft.heroVideoUrl}
+                        src={contentDraft.heroVideoUrl}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        onLoadedMetadata={(e) => {
+                          const v = e.currentTarget;
+                          if (v.videoWidth > 0 && v.videoHeight > 0) {
+                            setHeroVideoInfo({ width: v.videoWidth, height: v.videoHeight });
+                          }
+                        }}
+                        className={
+                          (contentDraft.heroVideoFit || 'auto') === 'cover'
+                            ? 'h-full w-full object-cover'
+                            : 'h-full w-full object-contain'
+                        }
+                      />
+                      <span className="absolute bottom-1 right-1 rounded bg-[#0B1F3A]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        Looping
+                      </span>
+                    </div>
+                    {heroVideoInfo && (
+                      <p className="text-[11px] text-[#526074] tabular-nums text-center">
+                        {heroVideoInfo.width}×{heroVideoInfo.height} ·{' '}
+                        {heroVideoInfo.width / heroVideoInfo.height < 0.9
+                          ? 'Vertical'
+                          : heroVideoInfo.width / heroVideoInfo.height > 1.15
+                          ? 'Widescreen'
+                          : 'Square'}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {heroVideoProgress.stage !== 'idle' && (
+                <div
+                  className="rounded-md border border-[#DCE1E8] bg-white p-3 space-y-1.5"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 font-semibold text-[#0B1F3A]">
+                      {heroVideoProgress.stage === 'done' ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <Loader2 className="h-4 w-4 animate-spin text-[#9E7426]" />
+                      )}
+                      {heroVideoProgress.label}
+                    </span>
+                    <span className="font-bold tabular-nums text-[#0B1F3A]">
+                      {heroVideoProgress.percent}%
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E2E6EC]">
+                    <div
+                      className={`h-full rounded-full transition-all duration-150 ${
+                        heroVideoProgress.stage === 'done'
+                          ? 'bg-emerald-600'
+                          : 'bg-gradient-to-r from-[#0B1F3A] to-[#C6973F]'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.max(0, heroVideoProgress.percent))}%` }}
+                    />
+                  </div>
+                  {heroVideoProgress.total > 0 && (
+                    <div className="flex items-center justify-between text-[11px] text-[#526074] tabular-nums">
+                      <span>
+                        {formatFileSize(heroVideoProgress.loaded)} of{' '}
+                        {formatFileSize(heroVideoProgress.total)}
+                      </span>
+                      <span>
+                        {heroVideoProgress.stage === 'done'
+                          ? 'Saved'
+                          : heroVideoProgress.stage === 'processing'
+                          ? 'Saving on server...'
+                          : 'Please keep this tab open'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {heroVideoStatus && (
+                <div
+                  role={heroVideoStatus.type === 'error' ? 'alert' : 'status'}
+                  className={`flex items-start gap-2 rounded-md border px-3 py-2 text-xs ${
+                    heroVideoStatus.type === 'success'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-red-200 bg-red-50 text-red-700'
+                  }`}
+                >
+                  {heroVideoStatus.type === 'success' ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+                  )}
+                  <span>{heroVideoStatus.message}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Trust Highlights */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              Trust Highlights Strip (4 Columns)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {contentDraft.trustItems.map((item, idx) => (
+                <div key={idx} className="space-y-2 rounded-md border border-[#E6E9EF] p-3 bg-[#F8F9FB]">
+                  <input
+                    value={item.title}
+                    onChange={(e) => {
+                      const next = [...contentDraft.trustItems];
+                      next[idx] = { ...next[idx], title: e.target.value };
+                      setContentDraft({ ...contentDraft, trustItems: next });
+                    }}
+                    placeholder="Title"
+                    className="w-full rounded border border-[#DCE1E8] bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                  <input
+                    value={item.subtitle}
+                    onChange={(e) => {
+                      const next = [...contentDraft.trustItems];
+                      next[idx] = { ...next[idx], subtitle: e.target.value };
+                      setContentDraft({ ...contentDraft, trustItems: next });
+                    }}
+                    placeholder="Subtitle"
+                    className="w-full rounded border border-[#DCE1E8] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Section Headings */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              Page &amp; Section Headings
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                { key: 'featuredEyebrow' as const, label: 'Featured Eyebrow' },
+                { key: 'featuredTitle' as const, label: 'Featured Heading' },
+                { key: 'categoriesEyebrow' as const, label: 'Categories Eyebrow' },
+                { key: 'categoriesTitle' as const, label: 'Categories Heading' },
+                { key: 'newArrivalsEyebrow' as const, label: 'New Arrivals Eyebrow' },
+                { key: 'newArrivalsTitle' as const, label: 'New Arrivals Heading' },
+                { key: 'testimonialsEyebrow' as const, label: 'Testimonials Eyebrow' },
+                { key: 'testimonialsTitle' as const, label: 'Testimonials Heading' },
+                { key: 'catalogEyebrow' as const, label: 'Catalog Page Eyebrow' },
+                { key: 'catalogTitle' as const, label: 'Catalog Page Title' },
+                { key: 'offersEyebrow' as const, label: 'Offers Page Eyebrow' },
+                { key: 'offersTitle' as const, label: 'Offers Page Title' },
+              ].map((f) => (
+                <div key={f.key}>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1">{f.label}</label>
+                  <input
+                    value={contentDraft[f.key]}
+                    onChange={(e) => setContentDraft({ ...contentDraft, [f.key]: e.target.value })}
+                    className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Offers Page Subtitle
+              </label>
+              <input
+                value={contentDraft.offersSubtitle}
+                onChange={(e) =>
+                  setContentDraft({ ...contentDraft, offersSubtitle: e.target.value })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Footer & Social Links */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              Footer Text &amp; Social Links
+            </h2>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Footer Description
+              </label>
+              <textarea
+                rows={2}
+                value={contentDraft.footerDescription}
+                onChange={(e) =>
+                  setContentDraft({ ...contentDraft, footerDescription: e.target.value })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Accepted Payments Line
+                </label>
+                <input
+                  value={contentDraft.footerPaymentLine}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, footerPaymentLine: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Copyright Text
+                </label>
+                <input
+                  value={contentDraft.footerCopyright}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, footerCopyright: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">WhatsApp URL</label>
+                <input
+                  value={contentDraft.whatsappUrl}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, whatsappUrl: e.target.value })
+                  }
+                  placeholder="https://wa.me/256792335383"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Facebook URL</label>
+                <input
+                  value={contentDraft.facebookUrl}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, facebookUrl: e.target.value })
+                  }
+                  placeholder="https://facebook.com/..."
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Instagram URL</label>
+                <input
+                  value={contentDraft.instagramUrl}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, instagramUrl: e.target.value })
+                  }
+                  placeholder="https://instagram.com/..."
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={contentSaving}
+              className="rounded-md bg-[#0B1F3A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+            >
+              {contentSaving ? 'Saving Changes...' : 'Save All Website Content'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Categories Editor */}
+      {tab === 'categories' && data && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleAddCategory}
+            className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4 self-start"
+          >
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Add Category</h2>
+            <input
+              required
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="e.g. Leadership & Biographies"
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+            >
+              Add Category
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 space-y-2.5">
+            {data.categories.map((cat) => {
+              const count = data.books.filter((b) => b.category === cat).length;
+              const isEditing = editingCategory?.oldName === cat;
+              return (
+                <div
+                  key={cat}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E6E9EF] bg-white px-5 py-3.5"
+                >
+                  {isEditing ? (
+                    <form onSubmit={handleRenameCategory} className="flex flex-1 gap-2">
+                      <input
+                        autoFocus
+                        value={editingCategory.newName}
+                        onChange={(e) =>
+                          setEditingCategory({ ...editingCategory, newName: e.target.value })
+                        }
+                        className="flex-1 rounded border border-[#0B1F3A] px-3 py-1.5 text-sm"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-md bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCategory(null)}
+                        className="rounded-md border border-[#DCE1E8] px-3 py-1.5 text-xs cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div>
+                        <p className="font-semibold text-[#0B1F3A]">{cat}</p>
+                        <p className="text-xs text-[#64748B] tabular-nums">
+                          {count} {count === 1 ? 'book' : 'books'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingCategory({ oldName: cat, newName: cat })}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer"
+                          aria-label={`Rename ${cat}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(cat)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-red-600 hover:bg-red-50 cursor-pointer"
+                          aria-label={`Delete ${cat}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Testimonials Editor */}
+      {tab === 'testimonials' && data && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleSaveTestimonial}
+            className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-3.5 self-start"
+          >
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              {testimonialForm.id ? 'Edit Testimonial' : 'Add Reader Testimonial'}
+            </h2>
+            <input
+              required
+              placeholder="Reader Name"
+              value={testimonialForm.name}
+              onChange={(e) => setTestimonialForm({ ...testimonialForm, name: e.target.value })}
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                placeholder="Role / Title"
+                value={testimonialForm.role}
+                onChange={(e) => setTestimonialForm({ ...testimonialForm, role: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Location"
+                value={testimonialForm.location}
+                onChange={(e) =>
+                  setTestimonialForm({ ...testimonialForm, location: e.target.value })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                placeholder="Book Title (optional)"
+                value={testimonialForm.bookTitle}
+                onChange={(e) =>
+                  setTestimonialForm({ ...testimonialForm, bookTitle: e.target.value })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+              <select
+                value={testimonialForm.rating}
+                onChange={(e) =>
+                  setTestimonialForm({ ...testimonialForm, rating: Number(e.target.value) })
+                }
+                className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              >
+                <option value={5}>5 Stars</option>
+                <option value={4}>4 Stars</option>
+                <option value={3}>3 Stars</option>
+              </select>
+            </div>
+            <textarea
+              required
+              rows={3}
+              placeholder="Reader quote..."
+              value={testimonialForm.quote}
+              onChange={(e) => setTestimonialForm({ ...testimonialForm, quote: e.target.value })}
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+              >
+                {testimonialForm.id ? 'Update Testimonial' : 'Publish Testimonial'}
+              </button>
+              {testimonialForm.id && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTestimonialForm({
+                      id: '',
+                      name: '',
+                      role: '',
+                      location: '',
+                      quote: '',
+                      rating: 5,
+                      bookTitle: '',
+                    })
+                  }
+                  className="rounded-md border border-[#DCE1E8] px-3 py-2 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="lg:col-span-7 space-y-3">
+            {data.testimonials.map((t) => (
+              <div
+                key={t.id}
+                className="rounded-md border border-[#E6E9EF] bg-white p-5 flex flex-col gap-3"
+              >
+                <p className="font-serif text-lg text-[#0B1F3A]">“{t.quote}”</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0F2F5] text-xs">
+                  <span className="text-[#526074]">
+                    <strong className="text-[#0B1F3A]">{t.name}</strong>
+                    {t.role ? ` · ${t.role}` : ''}
+                    {t.location ? ` · ${t.location}` : ''}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTestimonialForm({
+                          id: t.id,
+                          name: t.name,
+                          role: t.role,
+                          location: t.location,
+                          quote: t.quote,
+                          rating: t.rating,
+                          bookTitle: t.bookTitle || '',
+                        })
+                      }
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTestimonial(t.id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Books & PDFs */}
+      {tab === 'books' && data && (
+        <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+              <tr>
+                <th className="px-4 py-3">Book</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Price</th>
+                <th className="px-4 py-3">PDF</th>
+                <th className="px-4 py-3 text-right">Downloads</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0F2F5]">
+              {data.books.map((book) => {
+                const isConfirming = confirmDeleteBookId === book.id;
+                const isDeleting = deletingBookId === book.id;
+                return (
+                  <tr key={book.id} className="hover:bg-[#F8F9FB]">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#0B1F3A]">{book.title}</p>
+                      <p className="text-xs text-[#64748B]">
+                        {book.author} · {book.format} · {book.publishedYear}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#526074]">{book.category}</td>
+                    <td className="px-4 py-3 font-medium tabular-nums text-[#0B1F3A]">
+                      {formatUgx(book.priceUgx)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#526074] tabular-nums">
+                      {book.hasPdf
+                        ? `Protected (${Math.max(1, Math.round((book.pdfSizeBytes || 0) / 1024))} KB)`
+                        : 'None'}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[#0B1F3A]">
+                      {book.downloadCount}
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {isConfirming ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteBook(book)}
+                            className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                          >
+                            {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteBookId(null)}
+                            className="inline-flex items-center rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-[#526074] hover:bg-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteBookId(null);
+                              openEditBook(book);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F4F6FA] cursor-pointer"
+                            aria-label={`Edit ${book.title}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteBookId(book.id)}
+                            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                            aria-label={`Delete ${book.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Orders with live status control */}
+      {tab === 'orders' && data && (
+        <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
+          {data.orders.length === 0 ? (
+            <p className="p-10 text-center text-sm text-[#64748B]">No orders recorded yet.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+                <tr>
+                  <th className="px-4 py-3">Reference</th>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F2F5]">
+                {data.orders.map((order) => (
+                  <tr key={order.id} className="hover:bg-[#F8F9FB]">
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-xs font-semibold text-[#0B1F3A]">{order.txRef}</p>
+                      <p className="text-[11px] text-[#64748B]">
+                        {new Date(order.createdAt).toLocaleString()}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-[#0B1F3A]">{order.customerName}</p>
+                      <p className="text-xs text-[#64748B]">{order.customerEmail}</p>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums font-semibold text-[#0B1F3A]">
+                      {order.currency} {order.chargedAmount.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        value={order.status}
+                        onChange={(e) =>
+                          handleUpdateOrderStatus(order.id, e.target.value as Order['status'])
+                        }
+                        className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                      >
+                        <option value="pending">pending</option>
+                        <option value="paid">paid</option>
+                        <option value="failed">failed</option>
+                        <option value="refunded">refunded</option>
+                      </select>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#64748B]">{order.emailStatus}</td>
+                    <td className="px-4 py-3 text-right">
+                      {order.status === 'paid' && (
+                        <button
+                          type="button"
+                          onClick={() => handleResendReceipt(order.id)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-[#0B1F3A] hover:bg-white cursor-pointer"
+                        >
+                          <Mail className="h-3 w-3" />
+                          Resend
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* Coupons */}
+      {tab === 'coupons' && data && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleCreateCoupon}
+            className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4 self-start"
+          >
+            <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">Create Promo Code</h2>
+            <input
+              required
+              placeholder="Code (e.g. EASTER20)"
+              value={couponForm.code}
+              onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm font-mono"
+            />
+            <input
+              required
+              placeholder="Offer Title"
+              value={couponForm.title}
+              onChange={(e) => setCouponForm({ ...couponForm, title: e.target.value })}
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+            />
+            <input
+              placeholder="Short Description"
+              value={couponForm.description}
+              onChange={(e) => setCouponForm({ ...couponForm, description: e.target.value })}
+              className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={couponForm.discountType}
+                onChange={(e) =>
+                  setCouponForm({ ...couponForm, discountType: e.target.value as 'percent' | 'fixed_ugx' })
+                }
+                className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              >
+                <option value="percent">Percent (%)</option>
+                <option value="fixed_ugx">Fixed (UGX)</option>
+              </select>
+              <input
+                type="number"
+                required
+                min={1}
+                placeholder="Value"
+                value={couponForm.discountValue}
+                onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })}
+                className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="number"
+                min={0}
+                placeholder="Min UGX"
+                value={couponForm.minOrderUgx}
+                onChange={(e) => setCouponForm({ ...couponForm, minOrderUgx: e.target.value })}
+                className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+              />
+              <input
+                type="number"
+                min={1}
+                placeholder="Max Uses"
+                value={couponForm.maxUses}
+                onChange={(e) => setCouponForm({ ...couponForm, maxUses: e.target.value })}
+                className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+            >
+              Create Discount
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 space-y-3">
+            {data.coupons.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#E6E9EF] bg-white p-5"
+              >
+                <div>
+                  <p className="font-mono text-sm font-bold text-[#0B1F3A]">
+                    {c.code} · {c.title}
+                  </p>
+                  <p className="text-xs text-[#64748B] mt-0.5 tabular-nums">
+                    {c.discountType === 'percent'
+                      ? `${c.discountValue}% off`
+                      : `${formatUgx(c.discountValue)} off`}
+                    {' · '}Min {formatUgx(c.minOrderUgx)} · Used {c.usedCount}/{c.maxUses}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCoupon(c)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      c.active
+                        ? 'border border-[#0B1F3A] text-[#0B1F3A]'
+                        : 'bg-[#F1F5F9] text-[#64748B]'
+                    }`}
+                  >
+                    {c.active ? 'Active' : 'Paused'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCoupon(c)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Customers */}
+      {tab === 'customers' && data && (
+        <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
+          {data.customers.length === 0 ? (
+            <p className="p-10 text-center text-sm text-[#64748B]">
+              Customers will appear here after their first order.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3 text-right">Orders</th>
+                  <th className="px-4 py-3 text-right">Total Spent</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F2F5]">
+                {data.customers.map((c) => (
+                  <tr key={c.email}>
+                    <td className="px-4 py-3 font-medium text-[#0B1F3A]">{c.name}</td>
+                    <td className="px-4 py-3 text-[#526074]">{c.email}</td>
+                    <td className="px-4 py-3 text-[#526074] tabular-nums">{c.phone || '—'}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{c.ordersCount}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0B1F3A]">
+                      {formatUgx(c.totalSpentUgx)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* Downloads Log */}
+      {tab === 'downloads' && data && (
+        <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
+          {data.downloadLogs.length === 0 ? (
+            <p className="p-10 text-center text-sm text-[#64748B]">
+              No protected PDF downloads logged yet.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+                <tr>
+                  <th className="px-4 py-3">Timestamp</th>
+                  <th className="px-4 py-3">Book</th>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Token</th>
+                  <th className="px-4 py-3">IP Hint</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F2F5]">
+                {data.downloadLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="px-4 py-3 text-xs text-[#64748B] tabular-nums">
+                      {new Date(log.downloadedAt).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[#0B1F3A]">{log.bookTitle}</td>
+                    <td className="px-4 py-3 text-[#526074]">{log.customerEmail}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">···{log.tokenLast4}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">{log.ipHint}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* Settings & Integration Checklist */}
+      {tab === 'settings' && data && settingsDraft && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleSaveSettings}
+            className="lg:col-span-7 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4"
+          >
+            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              Store Identity &amp; Delivery Settings
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Store Name</label>
+                <input
+                  value={settingsDraft.storeName}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, storeName: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Location</label>
+                <input
+                  value={settingsDraft.location}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, location: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">Support Email</label>
+              <input
+                type="email"
+                value={settingsDraft.supportEmail}
+                onChange={(e) =>
+                  setSettingsDraft({ ...settingsDraft, supportEmail: e.target.value })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">MTN Number</label>
+                <input
+                  value={settingsDraft.mtnPhone}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, mtnPhone: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Airtel Number</label>
+                <input
+                  value={settingsDraft.airtelPhone}
+                  onChange={(e) =>
+                    setSettingsDraft({ ...settingsDraft, airtelPhone: e.target.value })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Link Expiry (Hours)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={8760}
+                  value={settingsDraft.linkExpiryHours}
+                  onChange={(e) =>
+                    setSettingsDraft({ ...settingsDraft, linkExpiryHours: Number(e.target.value) })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Max Downloads
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={settingsDraft.maxDownloadsPerPurchase}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      maxDownloadsPerPurchase: Number(e.target.value),
+                    })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Fallback UGX/USD
+                </label>
+                <input
+                  type="number"
+                  min={1000}
+                  max={15000}
+                  value={settingsDraft.fallbackUgxPerUsd}
+                  onChange={(e) =>
+                    setSettingsDraft({ ...settingsDraft, fallbackUgxPerUsd: Number(e.target.value) })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+            >
+              Save Settings
+            </button>
+          </form>
+
+          <div className="lg:col-span-5 space-y-6">
+            <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                Live Integration Checklist
+              </h2>
+              <div className="space-y-3 text-sm">
+                {[
+                  {
+                    label: 'Flutterwave Secret Key',
+                    ok: data.paymentConfig.flutterwaveConfigured,
+                    hint: 'Set FLW_SECRET_KEY in environment secrets',
+                  },
+                  {
+                    label: 'Flutterwave Webhook Hash',
+                    ok: data.paymentConfig.webhookConfigured,
+                    hint: 'Set FLW_WEBHOOK_HASH & point webhook to /api/webhooks/flutterwave',
+                  },
+                  {
+                    label: 'SMTP Outbound Email',
+                    ok: data.paymentConfig.smtpConfigured,
+                    hint: 'Set SMTP_HOST, SMTP_USER, SMTP_PASS for automatic receipts',
+                  },
+                ].map((item) => (
+                  <div key={item.label} className="border-b border-[#F0F2F5] pb-3">
+                    <p className="font-semibold text-[#0B1F3A]">
+                      {item.label} ·{' '}
+                      <span className={item.ok ? 'text-[#0F766E]' : 'text-[#9E7426]'}>
+                        {item.ok ? 'Connected' : 'Pending'}
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#64748B] mt-0.5">{item.hint}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+              <div>
+                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                  Store Collections &amp; Database
+                </h2>
+                <p className="text-xs text-[#64748B] mt-1">
+                  All bookstore collections initialize automatically when the admin dashboard opens. Use the button below anytime to re-sync every collection to Firestore.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {[
+                  { name: 'books', count: `${data.books.length} docs` },
+                  { name: 'categories', count: `${data.categories.length} docs` },
+                  { name: 'coupons', count: `${data.coupons.length} docs` },
+                  { name: 'testimonials', count: `${data.testimonials.length} docs` },
+                  { name: 'siteContent', count: 'main' },
+                  { name: 'settings', count: 'store' },
+                ].map((col) => (
+                  <div
+                    key={col.name}
+                    className="flex items-center justify-between rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-3 py-2"
+                  >
+                    <span className="font-mono font-semibold text-[#0B1F3A]">{col.name}</span>
+                    <span className="text-[#64748B] tabular-nums">{col.count}</span>
+                  </div>
+                ))}
+              </div>
+              {collectionSyncNote && (
+                <p className="text-xs font-medium text-[#0F766E]">{collectionSyncNote}</p>
+              )}
+              <button
+                type="button"
+                disabled={syncingCollections}
+                onClick={handleManualCollectionSync}
+                className="w-full rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+              >
+                {syncingCollections ? 'Syncing Collections...' : 'Sync All Collections to Firestore'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Book Add/Edit Modal */}
+      {bookModalOpen && data && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071528]/70 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveBook}
+            className="relative w-full max-w-2xl rounded-lg bg-white p-6 sm:p-8 shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-[#E6E9EF] pb-3">
+              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                {editingBook ? 'Edit Book' : 'Add New Book'}
+              </h2>
+              <button
+                type="button"
+                disabled={bookSaving}
+                onClick={() => setBookModalOpen(false)}
+                className="p-1.5 text-[#526074] hover:text-[#0B1F3A] disabled:opacity-40 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Title</label>
+                <input
+                  required
+                  value={bookForm.title}
+                  onChange={(e) => setBookForm({ ...bookForm, title: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Author</label>
+                <input
+                  required
+                  value={bookForm.author}
+                  onChange={(e) => setBookForm({ ...bookForm, author: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Subtitle <span className="font-normal text-[#64748B]">(Optional)</span>
+              </label>
+              <input
+                value={bookForm.subtitle}
+                onChange={(e) => setBookForm({ ...bookForm, subtitle: e.target.value })}
+                placeholder="Short editorial subtitle shown on the book page"
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Category</label>
+                <select
+                  value={bookForm.category}
+                  onChange={(e) =>
+                    setBookForm({ ...bookForm, category: e.target.value as BookCategory })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                >
+                  {data.categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Format</label>
+                <select
+                  value={bookForm.format}
+                  onChange={(e) =>
+                    setBookForm({ ...bookForm, format: e.target.value as BookFormat })
+                  }
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                >
+                  <option value="Digital PDF">Digital PDF</option>
+                  <option value="Print & PDF">Print &amp; PDF</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Price (UGX)</label>
+                <input
+                  type="number"
+                  required
+                  min={1000}
+                  value={bookForm.priceUgx}
+                  onChange={(e) => setBookForm({ ...bookForm, priceUgx: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Compare-at UGX
+                </label>
+                <input
+                  type="number"
+                  value={bookForm.compareAtPriceUgx}
+                  onChange={(e) => setBookForm({ ...bookForm, compareAtPriceUgx: e.target.value })}
+                  placeholder="Optional"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Pages</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={bookForm.pages}
+                  onChange={(e) => setBookForm({ ...bookForm, pages: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">Language</label>
+                <input
+                  value={bookForm.language}
+                  onChange={(e) => setBookForm({ ...bookForm, language: e.target.value })}
+                  placeholder="English"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Published Year
+                </label>
+                <input
+                  type="number"
+                  min={1900}
+                  max={2035}
+                  value={bookForm.publishedYear}
+                  onChange={(e) => setBookForm({ ...bookForm, publishedYear: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  ISBN <span className="font-normal text-[#64748B]">(Optional)</span>
+                </label>
+                <input
+                  value={bookForm.isbn}
+                  onChange={(e) => setBookForm({ ...bookForm, isbn: e.target.value })}
+                  placeholder="978-..."
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Short Summary
+              </label>
+              <textarea
+                rows={2}
+                value={bookForm.summary}
+                onChange={(e) => setBookForm({ ...bookForm, summary: e.target.value })}
+                placeholder="One- or two-sentence overview for book cards and quick previews"
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Full Description
+              </label>
+              <textarea
+                rows={3}
+                value={bookForm.description}
+                onChange={(e) => setBookForm({ ...bookForm, description: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Preview Chapter Excerpt
+              </label>
+              <textarea
+                rows={3}
+                value={bookForm.previewExcerpt}
+                onChange={(e) => setBookForm({ ...bookForm, previewExcerpt: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] p-3 text-xs hover:bg-[#F8F9FB]">
+                <label className="flex flex-col gap-1.5 cursor-pointer">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                    <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                    Upload Protected PDF (.pdf)
+                  </span>
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    disabled={bookSaving}
+                    onChange={(e) => {
+                      void handlePdfFileChange(e.target.files?.[0] || null);
+                    }}
+                    className="text-[11px] disabled:opacity-50"
+                  />
+                </label>
+                {pdfFile ? (
+                  <div className="flex items-center justify-between gap-2 text-[#0F766E]">
+                    <span className="truncate font-medium">
+                      Ready: {pdfFile.name} ({formatFileSize(pdfFile.size)})
+                    </span>
+                    {!bookSaving && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPdfFile(null);
+                          if (pdfInputRef.current) pdfInputRef.current.value = '';
+                        }}
+                        className="shrink-0 text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                ) : editingBook?.hasPdf ? (
+                  <span className="text-[#64748B]">
+                    Current PDF protected ({formatFileSize(editingBook.pdfSizeBytes || 0)})
+                  </span>
+                ) : (
+                  <span className="text-[#64748B]">
+                    Max 100 MB. Large PDFs upload safely in chunks.
+                  </span>
+                )}
+              </div>
+
+              <label className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] p-3 text-xs cursor-pointer hover:bg-[#F8F9FB]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                  <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                  Upload Cover Image (JPG/PNG)
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
+                  className="text-[11px]"
+                />
+                {coverFile ? (
+                  <span className="text-[#0F766E]">New cover: {coverFile.name}</span>
+                ) : editingBook?.coverUrl ? (
+                  <span className="inline-flex items-center gap-2 text-[#64748B]">
+                    <img
+                      src={editingBook.coverUrl}
+                      alt={editingBook.title}
+                      className="h-8 w-6 object-cover rounded-sm border border-[#E2E6EC]"
+                    />
+                    Current cover in use
+                  </span>
+                ) : null}
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-xs text-[#334155]">
+              {[
+                { key: 'isOwnPublication' as const, label: 'Wisdom Original' },
+                { key: 'featured' as const, label: 'Featured' },
+                { key: 'bestseller' as const, label: 'Bestseller' },
+                { key: 'newArrival' as const, label: 'New Arrival' },
+              ].map((flag) => (
+                <label key={flag.key} className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bookForm[flag.key]}
+                    onChange={(e) => setBookForm({ ...bookForm, [flag.key]: e.target.checked })}
+                  />
+                  {flag.label}
+                </label>
+              ))}
+            </div>
+
+            {bookModalError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+                <span>{bookModalError}</span>
+              </div>
+            )}
+
+            {uploadProgress.stage !== 'idle' && (
+              <div
+                className="rounded-lg border border-[#DCE1E8] bg-[#F8F9FB] p-3.5 space-y-2"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[#0B1F3A]">
+                    {uploadProgress.stage === 'done' ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#9E7426]" />
+                    )}
+                    {uploadProgress.label}
+                  </span>
+                  <span className="font-bold tabular-nums text-[#0B1F3A]">
+                    {uploadProgress.percent}%
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E2E6EC]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      uploadProgress.stage === 'done'
+                        ? 'bg-emerald-600'
+                        : 'bg-gradient-to-r from-[#0B1F3A] to-[#C6973F]'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(0, uploadProgress.percent))}%` }}
+                  />
+                </div>
+                {uploadProgress.total > 0 && (
+                  <div className="flex items-center justify-between text-[11px] text-[#526074] tabular-nums">
+                    <span>
+                      {formatFileSize(uploadProgress.loaded)} of{' '}
+                      {formatFileSize(uploadProgress.total)}
+                    </span>
+                    <span>
+                      {uploadProgress.stage === 'processing'
+                        ? 'Securing file on server...'
+                        : uploadProgress.stage === 'done'
+                        ? 'Complete'
+                        : 'Please keep this window open'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6E9EF]">
+              <div>
+                {editingBook &&
+                  (confirmDeleteModal ? (
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingBookId === editingBook.id || bookSaving}
+                        onClick={() => handleDeleteBook(editingBook)}
+                        className="rounded-md bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        {deletingBookId === editingBook.id ? 'Deleting...' : 'Confirm Delete'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bookSaving}
+                        onClick={() => setConfirmDeleteModal(false)}
+                        className="rounded-md border border-[#DCE1E8] px-3 py-2 text-xs font-medium text-[#526074] cursor-pointer"
+                      >
+                        Keep Book
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={bookSaving}
+                      onClick={() => setConfirmDeleteModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Book
+                    </button>
+                  ))}
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={bookSaving}
+                  onClick={() => {
+                    setConfirmDeleteModal(false);
+                    setBookModalOpen(false);
+                  }}
+                  className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-[#526074] disabled:opacity-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={bookSaving}
+                  className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-70 cursor-pointer"
+                >
+                  {bookSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {bookSaving
+                    ? uploadProgress.stage === 'uploading'
+                      ? `Uploading ${uploadProgress.percent}%...`
+                      : uploadProgress.stage === 'done'
+                      ? 'Saved!'
+                      : 'Saving...'
+                    : editingBook
+                    ? 'Save Changes'
+                    : 'Publish Book'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

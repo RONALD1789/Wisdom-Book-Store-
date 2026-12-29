@@ -1,0 +1,134 @@
+import { useState } from 'react';
+import { Menu, ShoppingBag, X } from 'lucide-react';
+import { BrandLogo } from './BrandLogo.tsx';
+
+export type AppPage = 'home' | 'catalog' | 'offers' | 'account' | 'admin';
+
+interface HeaderProps {
+  activePage: AppPage;
+  onNavigate: (page: AppPage) => void;
+  cartCount: number;
+  onOpenCart: () => void;
+  storeName?: string;
+  accentColor?: string;
+  logoUrl?: string;
+}
+
+const NAV_ITEMS: { id: AppPage; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'catalog', label: 'Catalog' },
+  { id: 'offers', label: 'Offers' },
+  { id: 'account', label: 'Account' },
+  { id: 'admin', label: 'Admin' },
+];
+
+export function Header({
+  activePage,
+  onNavigate,
+  cartCount,
+  onOpenCart,
+  storeName = 'Wisdom Book Store',
+  accentColor = '#C6973F',
+  logoUrl = '',
+}: HeaderProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleNav = (page: AppPage) => {
+    onNavigate(page);
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#E2E6EC] bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+        {/* Zone 1: Single-line Brand */}
+        <button
+          type="button"
+          onClick={() => handleNav('home')}
+          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] rounded-sm"
+          aria-label={`${storeName} home`}
+        >
+          <BrandLogo
+            variant="dark"
+            compact
+            storeName={storeName}
+            accentColor={accentColor}
+            logoUrl={logoUrl}
+          />
+        </button>
+
+        {/* Zone 2: 5 clean single-line text nav links */}
+        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+          {NAV_ITEMS.map((item) => {
+            const active = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[#0B1F3A]'
+                    : 'text-[#526074] hover:text-[#0B1F3A]'
+                }`}
+              >
+                {item.label}
+                {active && (
+                  <span className="absolute inset-x-0 -bottom-[19px] h-[2px] bg-[#C6973F]" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: 1 primary action */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-[#132D52] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F]"
+            aria-label={`Open shopping bag with ${cartCount} items`}
+          >
+            <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
+            <span className="tabular-nums">Bag ({cartCount})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-[#0B1F3A] cursor-pointer"
+            aria-label="Toggle menu"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <nav
+          className="md:hidden border-t border-[#E2E6EC] bg-white px-4 py-3 flex flex-col gap-1"
+          aria-label="Mobile navigation"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                className={`w-full text-left px-3 py-2.5 rounded-md text-sm font-medium ${
+                  active
+                    ? 'bg-[#F6EEDB] text-[#0B1F3A]'
+                    : 'text-[#526074] hover:bg-[#F8F9FB]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+    </header>
+  );
+}
