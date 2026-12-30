@@ -185,7 +185,7 @@ export interface PaymentConfigStatus {
   flutterwaveConfigured: boolean;
   webhookConfigured: boolean;
   smtpConfigured: boolean;
-  adminEmail: string;
+  adminEmail?: string;
   allowTestMode: boolean;
 }
 

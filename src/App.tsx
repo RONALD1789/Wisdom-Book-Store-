@@ -67,7 +67,6 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfigStatus = {
   flutterwaveConfigured: false,
   webhookConfigured: false,
   smtpConfigured: false,
-  adminEmail: 'wandyakaronald0@gmail.com',
   allowTestMode: true,
 };
 

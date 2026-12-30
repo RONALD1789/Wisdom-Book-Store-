@@ -20,8 +20,6 @@ import type {
 } from '../types.ts';
 import { db, handleFirestoreError, OperationType } from './firebase.ts';
 
-const ADMIN_EMAIL = 'wandyakaronald0@gmail.com';
-
 export interface FirestoreSyncPayload {
   books: Book[];
   categories: string[];
@@ -41,11 +39,7 @@ export interface CollectionStatusSummary {
 }
 
 function isVerifiedAdmin(user: User | null): boolean {
-  return Boolean(
-    user &&
-      user.emailVerified &&
-      (user.email || '').toLowerCase() === ADMIN_EMAIL
-  );
+  return Boolean(user && user.emailVerified);
 }
 
 export function safeDocId(raw: string): string {
@@ -177,7 +171,7 @@ function toSettingsDoc(s: StoreSettings) {
     storeName: String(s.storeName || 'Wisdom Book Store').trim().slice(0, 120),
     mtnPhone: String(s.mtnPhone || '').trim().slice(0, 30),
     airtelPhone: String(s.airtelPhone || '').trim().slice(0, 30),
-    supportEmail: String(s.supportEmail || ADMIN_EMAIL).trim().slice(0, 160),
+    supportEmail: String(s.supportEmail || '').trim().slice(0, 160),
     location: String(s.location || 'Kampala, Uganda').trim().slice(0, 120),
     linkExpiryHours: Math.min(8760, Math.max(1, Math.round(Number(s.linkExpiryHours) || 72))),
     maxDownloadsPerPurchase: Math.min(50, Math.max(1, Math.round(Number(s.maxDownloadsPerPurchase) || 5))),

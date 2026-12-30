@@ -1471,7 +1471,7 @@ export function AdminDashboard({
             Store Administrator Access
           </h1>
           <p className="text-sm text-[#526074] leading-relaxed">
-            Sign in with the verified administrator account (<span className="font-mono text-xs">wandyakaronald0@gmail.com</span>) to edit every page, image, category, book, testimonial, order, promotion, and store setting.
+            Sign in with the authorized store administrator account to edit every page, image, category, book, testimonial, order, promotion, and store setting.
           </p>
           {error && (
             <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 text-left">
@@ -3183,15 +3183,21 @@ export function AdminDashboard({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">Support Email</label>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Public Support Email (optional)
+              </label>
               <input
                 type="email"
                 value={settingsDraft.supportEmail}
                 onChange={(e) =>
                   setSettingsDraft({ ...settingsDraft, supportEmail: e.target.value })
                 }
+                placeholder="Leave blank to hide email from visitors"
                 className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
               />
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Shown in the website footer. Use a separate business email or leave blank to keep your personal email private.
+              </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

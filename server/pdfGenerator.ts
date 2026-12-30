@@ -154,8 +154,7 @@ export async function generateBookPdf(book: Book, targetPath?: string): Promise<
       .font('Helvetica')
       .fontSize(9)
       .text('MTN Uganda: 0792335383')
-      .text('Airtel Uganda: 0759140389')
-      .text('Email: wandyakaronald0@gmail.com');
+      .text('Airtel Uganda: 0759140389');
 
     // Page 3: Overview & Chapter Excerpt
     doc.addPage();

@@ -764,7 +764,10 @@ async function startServer(): Promise<void> {
         storeName: db.settings.storeName,
         mtnPhone: db.settings.mtnPhone,
         airtelPhone: db.settings.airtelPhone,
-        supportEmail: db.settings.supportEmail,
+        supportEmail:
+          db.settings.supportEmail?.trim().toLowerCase() === getAdminEmail()
+            ? ''
+            : db.settings.supportEmail,
         location: db.settings.location,
         linkExpiryHours: db.settings.linkExpiryHours,
         maxDownloadsPerPurchase: db.settings.maxDownloadsPerPurchase,
@@ -775,7 +778,6 @@ async function startServer(): Promise<void> {
         flutterwaveConfigured: isFlutterwaveConfigured(),
         webhookConfigured: isWebhookConfigured(),
         smtpConfigured: isSmtpConfigured(),
-        adminEmail: getAdminEmail(),
         allowTestMode: allowSandboxTestMode(),
       },
     });
@@ -2447,8 +2449,13 @@ async function startServer(): Promise<void> {
     }
     if (req.body?.mtnPhone) s.mtnPhone = String(req.body.mtnPhone).trim().slice(0, 25);
     if (req.body?.airtelPhone) s.airtelPhone = String(req.body.airtelPhone).trim().slice(0, 25);
-    if (req.body?.supportEmail && EMAIL_REGEX.test(String(req.body.supportEmail).trim())) {
-      s.supportEmail = String(req.body.supportEmail).trim().toLowerCase();
+    if (req.body?.supportEmail !== undefined) {
+      const nextEmail = String(req.body.supportEmail).trim().toLowerCase();
+      if (!nextEmail) {
+        s.supportEmail = '';
+      } else if (EMAIL_REGEX.test(nextEmail)) {
+        s.supportEmail = nextEmail;
+      }
     }
     if (req.body?.location) s.location = String(req.body.location).trim().slice(0, 80);
     if (req.body?.linkExpiryHours !== undefined) {

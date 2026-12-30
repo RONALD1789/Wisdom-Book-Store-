@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   storeName: 'Wisdom Book Store',
   mtnPhone: '0792335383',
   airtelPhone: '0759140389',
-  supportEmail: 'wandyakaronald0@gmail.com',
+  supportEmail: '',
   location: 'Kampala, Uganda',
   linkExpiryHours: 72,
   maxDownloadsPerPurchase: 5,

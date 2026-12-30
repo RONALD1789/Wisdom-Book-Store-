@@ -35,7 +35,7 @@ export const FALLBACK_SETTINGS: StoreSettings = {
   storeName: 'Wisdom Book Store',
   mtnPhone: '0792335383',
   airtelPhone: '0759140389',
-  supportEmail: 'wandyakaronald0@gmail.com',
+  supportEmail: '',
   location: 'Kampala, Uganda',
   linkExpiryHours: 72,
   maxDownloadsPerPurchase: 5,
@@ -304,6 +304,26 @@ function timestampToIso(val: unknown): string {
   return new Date().toISOString();
 }
 
+const PRIVATE_ADMIN_EMAIL_SHA256 =
+  'b8337494074dedb42f5da0c8685dcaa81d779965f962851c9abd3f4cbcd321be';
+
+async function isPrivateAdminEmail(email: string): Promise<boolean> {
+  try {
+    if (!globalThis.crypto?.subtle) return false;
+    const normalized = email.trim().toLowerCase();
+    const buf = await globalThis.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(normalized)
+    );
+    const hex = Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return hex === PRIVATE_ADMIN_EMAIL_SHA256;
+  } catch {
+    return false;
+  }
+}
+
 async function fetchPublicExchangeRate(fallbackUgxPerUsd: number): Promise<ExchangeRateState> {
   const safeFallback = fallbackUgxPerUsd > 1000 ? fallbackUgxPerUsd : 3700;
   try {
@@ -363,12 +383,17 @@ export async function loadCatalogFromFirestoreOrFallback(): Promise<PublicCatalo
   let settings: StoreSettings = { ...FALLBACK_SETTINGS };
   if (settingsRes.status === 'fulfilled' && settingsRes.value.exists()) {
     const raw = settingsRes.value.data();
+    let publicSupportEmail =
+      typeof raw.supportEmail === 'string' ? raw.supportEmail.trim() : '';
+    if (publicSupportEmail && (await isPrivateAdminEmail(publicSupportEmail))) {
+      publicSupportEmail = '';
+    }
     settings = {
       ...FALLBACK_SETTINGS,
       storeName: typeof raw.storeName === 'string' && raw.storeName.trim() ? raw.storeName : FALLBACK_SETTINGS.storeName,
       mtnPhone: typeof raw.mtnPhone === 'string' ? raw.mtnPhone : FALLBACK_SETTINGS.mtnPhone,
       airtelPhone: typeof raw.airtelPhone === 'string' ? raw.airtelPhone : FALLBACK_SETTINGS.airtelPhone,
-      supportEmail: typeof raw.supportEmail === 'string' && raw.supportEmail.trim() ? raw.supportEmail : FALLBACK_SETTINGS.supportEmail,
+      supportEmail: publicSupportEmail,
       location: typeof raw.location === 'string' ? raw.location : FALLBACK_SETTINGS.location,
       linkExpiryHours: typeof raw.linkExpiryHours === 'number' ? raw.linkExpiryHours : FALLBACK_SETTINGS.linkExpiryHours,
       maxDownloadsPerPurchase: typeof raw.maxDownloadsPerPurchase === 'number' ? raw.maxDownloadsPerPurchase : FALLBACK_SETTINGS.maxDownloadsPerPurchase,
@@ -516,7 +541,6 @@ export async function loadCatalogFromFirestoreOrFallback(): Promise<PublicCatalo
       flutterwaveConfigured: false,
       webhookConfigured: false,
       smtpConfigured: false,
-      adminEmail: settings.supportEmail || 'wandyakaronald0@gmail.com',
       allowTestMode: false,
     },
   };

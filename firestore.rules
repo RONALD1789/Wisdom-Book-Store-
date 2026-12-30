@@ -185,7 +185,7 @@ service cloud.firestore {
         && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 120
         && data.mtnPhone is string && data.mtnPhone.size() <= 30
         && data.airtelPhone is string && data.airtelPhone.size() <= 30
-        && data.supportEmail is string && data.supportEmail.size() > 3 && data.supportEmail.size() <= 160
+        && data.supportEmail is string && data.supportEmail.size() <= 160
         && data.location is string && data.location.size() <= 120
         && data.linkExpiryHours is number && data.linkExpiryHours >= 1 && data.linkExpiryHours <= 8760
         && data.maxDownloadsPerPurchase is number && data.maxDownloadsPerPurchase >= 1 && data.maxDownloadsPerPurchase <= 50

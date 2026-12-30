@@ -56,10 +56,12 @@ export function Footer({
                   MTN {settings.mtnPhone} · Airtel {settings.airtelPhone}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Mail className="h-3.5 w-3.5 shrink-0 text-brand-accent-light" />
-                <span>{settings.supportEmail}</span>
-              </div>
+              {settings.supportEmail?.trim() && (
+                <div className="flex items-center gap-2.5">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-brand-accent-light" />
+                  <span>{settings.supportEmail}</span>
+                </div>
+              )}
               <div className="flex items-center gap-2.5">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-accent-light" />
                 <span>{settings.location}</span>
