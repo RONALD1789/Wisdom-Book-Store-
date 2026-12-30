@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, Tag, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
 import { formatMoney } from '../lib/currency.ts';
@@ -175,7 +175,7 @@ export function CartDrawer({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-5">
           <div className="flex items-baseline gap-2.5">
-            <ShoppingBag className="h-4 w-4 text-brand-accent-dark self-center" />
+            <ShoppingCart className="h-4 w-4 text-brand-accent-dark self-center" />
             <h2 className="font-serif text-2xl font-semibold text-heading">Your Bag</h2>
             {itemCount > 0 && (
               <span className="font-mono text-xs text-muted tabular-nums">
@@ -198,7 +198,7 @@ export function CartDrawer({
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center py-12">
               <div className="h-14 w-14 rounded-sm bg-[#F1F2F4] flex items-center justify-center text-muted/70">
-                <ShoppingBag className="h-6 w-6 stroke-[1.5]" />
+                <ShoppingCart className="h-6 w-6 stroke-[1.5]" />
               </div>
               <p className="mt-5 font-serif text-2xl font-semibold text-heading">
                 Your bag is empty
