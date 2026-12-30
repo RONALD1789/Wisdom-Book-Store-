@@ -1,5 +1,5 @@
 import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
 import { formatMoney } from '../lib/currency.ts';
 import {
@@ -42,7 +42,53 @@ export function CartDrawer({
 }: CartDrawerProps) {
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
   const [couponError, setCouponError] = useState('');
+
   const [validating, setValidating] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const drawer = drawerRef.current;
+    const selector = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    drawer?.querySelector<HTMLElement>(selector)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !drawer) return;
+
+      const controls = Array.from(drawer.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (controls.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -121,6 +167,8 @@ export function CartDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Shopping bag"
+      ref={drawerRef}
+      tabIndex={-1}
     >
       <div className="fixed inset-0 bg-brand-primary-deep/65 backdrop-blur-xs" onClick={onClose} />
       <aside className="cart-drawer relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
