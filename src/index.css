@@ -704,3 +704,114 @@
     transition: none;
   }
 }
+
+
+/* Reader account: polished library, profile and order history */
+@layer components {
+  .account-page {
+    min-height: 68vh;
+  }
+
+  .account-page__header {
+    border-bottom-color: rgba(11, 31, 58, 0.15);
+  }
+
+  .account-page__header h1 {
+    max-width: 18ch;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+  }
+
+  .account-entry-card,
+  .account-profile-card,
+  .account-order-card {
+    border-radius: 12px;
+    border-color: #e4e7ed;
+    box-shadow: 0 12px 34px -28px rgba(11, 31, 58, 0.42);
+  }
+
+  .account-entry-card {
+    min-height: 100%;
+    background:
+      radial-gradient(ellipse at 100% 0%, rgba(198, 151, 63, 0.07), transparent 38%),
+      #fff;
+  }
+
+  .account-profile-card {
+    background: linear-gradient(180deg, #fff 0%, #fdfdfc 100%);
+  }
+
+  .account-profile-card input,
+  .account-entry-card input {
+    min-height: 43px;
+    border-radius: 7px;
+  }
+
+  .account-profile-card button[type="submit"],
+  .account-entry-card button[type="submit"],
+  .account-entry-card > button {
+    min-height: 45px;
+    border-radius: 7px;
+  }
+
+  .account-order-card {
+    padding: clamp(1rem, 2.4vw, 1.5rem);
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .account-order-card:hover {
+    border-color: color-mix(in srgb, var(--brand-accent) 38%, #e4e7ed);
+    box-shadow: 0 18px 42px -30px rgba(11, 31, 58, 0.48);
+  }
+
+  .account-order-item {
+    border-radius: 8px;
+    border-color: #e8eaf0;
+    background: linear-gradient(135deg, #f8f9fb, #f3f5f7);
+  }
+
+  .account-order-item a,
+  .account-order-item button {
+    min-height: 40px;
+    border-radius: 6px;
+  }
+
+  .account-page input:focus-visible,
+  .account-page button:focus-visible,
+  .account-page a:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .account-page > div[role="alert"] {
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 639px) {
+  .account-page {
+    padding-top: 2rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .account-page__header {
+    align-items: flex-start;
+  }
+
+  .account-page__header h1 {
+    font-size: clamp(2rem, 9vw, 2.65rem);
+  }
+
+  .account-entry-card {
+    padding: 1.35rem;
+  }
+
+  .account-order-card {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-order-card {
+    transition: none;
+  }
+}
