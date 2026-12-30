@@ -126,7 +126,7 @@ export function BookDetailModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[1260px] bg-white sm:rounded-md shadow-2xl border border-[#DCE1E8] overflow-hidden my-auto flex flex-col max-h-[100dvh] sm:max-h-[92vh]"
+        className="book-detail-panel relative w-full max-w-[1260px] bg-white sm:rounded-md shadow-2xl border border-[#DCE1E8] overflow-hidden my-auto flex flex-col max-h-[100dvh] sm:max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Breadcrumb Bar */}
@@ -171,10 +171,10 @@ export function BookDetailModal({
 
         {/* Scrollable 3-Column Amazon-style Product Content */}
         <div className="overflow-y-auto flex-1">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-9 p-5 sm:p-7 lg:p-9 items-start">
+          <div className="book-detail-layout grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-9 p-5 sm:p-7 lg:p-9 items-start">
             {/* Column 1: Cover Gallery + Look Inside */}
             <div className="lg:col-span-4 flex flex-col items-center">
-              <div className="relative w-full bg-[#F1F2F4] bg-archival-grid border border-[#E6E9EF] rounded-md p-6 sm:p-8 flex flex-col items-center justify-center">
+              <div className="book-detail-gallery relative w-full bg-[#F1F2F4] bg-archival-grid border border-[#E6E9EF] rounded-md p-6 sm:p-8 flex flex-col items-center justify-center">
                 <button
                   type="button"
                   onClick={() => setZoomed(true)}
@@ -515,8 +515,8 @@ export function BookDetailModal({
             </div>
 
             {/* Column 3: Sticky Buy Box */}
-            <aside className="lg:col-span-3 lg:sticky lg:top-6">
-              <div className="rounded-md border border-[#DCE1E8] bg-white p-5 sm:p-6 space-y-4">
+            <aside className="book-detail-purchase lg:col-span-3 lg:sticky lg:top-6">
+              <div className="book-detail-purchase__card rounded-md border border-[#DCE1E8] bg-white p-5 sm:p-6 space-y-4">
                 <div>
                   <p className="text-xs font-medium text-muted">
                     {activeEdition === 'hard_copy' ? 'Hard Copy (Print)' : 'Digital PDF Edition'}
