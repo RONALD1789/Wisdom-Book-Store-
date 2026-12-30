@@ -706,7 +706,7 @@ export function HomePage({
                 )}
                 <button
                   type="button"
-                  onClick={() => onNavigate('catalog')
+                  onClick={() => onNavigate('catalog')}
                   className="inline-flex h-12 items-center rounded-md bg-white px-6 text-sm font-semibold text-heading hover:bg-brand-accent-soft transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Shop Collection
