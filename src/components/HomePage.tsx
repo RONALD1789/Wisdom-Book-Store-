@@ -189,7 +189,7 @@ export function HomePage({
   return (
     <div className="bg-[#F7F8FA]">
       {/* Flagship Editorial Hero */}
-      <section className="relative bg-brand-primary text-on-dark overflow-hidden">
+      <section className="home-hero relative bg-brand-primary text-on-dark overflow-hidden">
         {/* Subtle warm editorial light pool */}
         <div
           aria-hidden="true"
@@ -200,7 +200,7 @@ export function HomePage({
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch min-h-[560px]">
             {/* Left Copy Column */}
-            <div className="lg:col-span-6 py-12 sm:py-16 lg:py-20 flex flex-col justify-center">
+            <div className="home-hero__copy lg:col-span-6 py-12 sm:py-16 lg:py-20 flex flex-col justify-center">
               <div className="flex items-center gap-3">
                 <span className="h-px w-8 shrink-0 bg-brand-accent" aria-hidden="true" />
                 <span className="text-xs font-medium tracking-[0.06em] text-brand-accent-light">
@@ -208,7 +208,7 @@ export function HomePage({
                 </span>
               </div>
 
-              <h1 className="mt-5 font-serif text-[clamp(2.4rem,4.4vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.015em] text-on-dark max-w-xl">
+              <h1 className="home-hero__title mt-5 font-serif text-[clamp(2.4rem,4.4vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.015em] text-on-dark max-w-xl">
                 {siteContent.heroTitle}
               </h1>
 
@@ -286,7 +286,7 @@ export function HomePage({
             {/* Right Full-Bleed Image / Adaptive Looping Video Column */}
             <div
               ref={heroMediaContainerRef}
-              className={`lg:col-span-6 relative -mx-4 sm:-mx-6 lg:mx-0 lg:-mr-8 overflow-hidden ${
+              className={`home-hero__media lg:col-span-6 relative -mx-4 sm:-mx-6 lg:mx-0 lg:-mr-8 overflow-hidden ${
                 hasHeroVideo
                   ? useContainVideo
                     ? 'min-h-[380px] sm:min-h-[460px] lg:min-h-[560px] flex items-center justify-center px-5 py-8 sm:px-8 sm:py-10 lg:px-10'
