@@ -1516,8 +1516,8 @@ export function AdminDashboard({
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E6E9EF] pb-6">
+    <div className="admin-dashboard mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <div className="admin-dashboard__header flex flex-wrap items-end justify-between gap-4 border-b border-[#E6E9EF] pb-6">
         <div>
           <p className="text-xs font-semibold text-[#9E7426] tracking-wide">Admin Dashboard</p>
           <h1 className="mt-1 font-serif text-4xl font-semibold text-[#0B1F3A]">
@@ -1548,7 +1548,7 @@ export function AdminDashboard({
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[#E6E9EF] pb-3">
+      <div className="admin-dashboard__tabs flex flex-wrap gap-1.5 border-b border-[#E6E9EF] pb-3">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -1573,14 +1573,14 @@ export function AdminDashboard({
       {/* Overview & Reports */}
       {tab === 'overview' && data && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="admin-dashboard__stats grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: 'Total Revenue', value: formatUgx(data.stats.totalRevenueUgx) },
               { label: 'Paid Orders', value: `${data.stats.paidOrdersCount} / ${data.stats.totalOrdersCount}` },
               { label: 'Total Books', value: String(data.stats.totalBooks) },
               { label: 'PDF Downloads', value: String(data.stats.totalDownloads) },
             ].map((kpi) => (
-              <div key={kpi.label} className="rounded-md border border-[#E6E9EF] bg-white p-5">
+              <div key={kpi.label} className="admin-dashboard__stat rounded-md border border-[#E6E9EF] bg-white p-5">
                 <p className="text-xs font-medium text-[#64748B]">{kpi.label}</p>
                 <p className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#0B1F3A] tabular-nums">
                   {kpi.value}
@@ -1590,7 +1590,7 @@ export function AdminDashboard({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 rounded-md border border-[#E6E9EF] bg-white p-6">
+            <div className="admin-dashboard__panel lg:col-span-8 rounded-md border border-[#E6E9EF] bg-white p-6">
               <h2 className="font-serif text-xl font-semibold text-[#0B1F3A] mb-4">
                 7-Day Revenue Trend (UGX)
               </h2>
@@ -1614,7 +1614,7 @@ export function AdminDashboard({
               </div>
             </div>
 
-            <div className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <div className="admin-dashboard__panel lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
               <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">
                 Revenue by Category
               </h2>
