@@ -9,12 +9,14 @@ import {
   Star,
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
+import { hasHardCopyOption, isHardCopyInStock } from '../lib/edition.ts';
 import {
   type Book,
   type BookCategory,
   type Coupon,
   type CurrencyCode,
   type ExchangeRateState,
+  type OrderEdition,
   type SiteContent,
   type Testimonial,
 } from '../types.ts';
@@ -33,8 +35,9 @@ interface HomePageProps {
   onCurrencyChange: (code: CurrencyCode) => void;
   onSearchSubmit: (query: string) => void;
   onSelectCategory: (cat: BookCategory) => void;
+  onBrowseFormat?: (format: 'all' | 'hard_copy' | 'digital_only') => void;
   onSelectBook: (book: Book) => void;
-  onAddToCart: (book: Book) => void;
+  onAddToCart: (book: Book, edition?: OrderEdition) => void;
   onNavigate: (page: AppPage) => void;
   onApplyOfferCode: (code: string) => void;
 }
@@ -50,6 +53,7 @@ export function HomePage({
   onCurrencyChange,
   onSearchSubmit,
   onSelectCategory,
+  onBrowseFormat,
   onSelectBook,
   onAddToCart,
   onNavigate,
@@ -160,6 +164,13 @@ export function HomePage({
     .slice(0, 3);
   const topOffer = offers[0];
   const isDuoShowcase = featuredBooks.length > 0 && featuredBooks.length <= 2;
+  const hardCopyInStockCount = books.filter(
+    (b) => hasHardCopyOption(b) && isHardCopyInStock(b, 1)
+  ).length;
+  const featuredGridClass =
+    featuredBooks.length === 4
+      ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6'
+      : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8';
 
   const primary = siteContent.primaryColor || '#0B1F3A';
   const accent = siteContent.accentColor || '#C6973F';
@@ -420,7 +431,7 @@ export function HomePage({
 
       {/* Featured Collection — Editorial Duo Spread or Balanced Grid */}
       <section id="featured-editions" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-[#E5E8EE] mb-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E5E8EE]">
           <div>
             <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
               {siteContent.featuredEyebrow}
@@ -431,12 +442,51 @@ export function HomePage({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('catalog')}
+            onClick={() => {
+              if (onBrowseFormat) onBrowseFormat('all');
+              else onNavigate('catalog');
+            }}
             className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] border-b border-[#0B1F3A]/30 pb-1 hover:border-[#9E7426] hover:text-[#9E7426] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
           >
             Browse full catalog
             <ArrowRight className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* Amazon-style Quick Format & Availability Bar */}
+        <div className="mt-5 mb-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {onBrowseFormat && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onBrowseFormat('all')}
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                >
+                  All Books ({books.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onBrowseFormat('hard_copy')}
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                >
+                  Hard Copy Available ({hardCopyInStockCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onBrowseFormat('digital_only')}
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                >
+                  Digital PDF Only ({books.length - hardCopyInStockCount})
+                </button>
+              </>
+            )}
+          </div>
+          <p className="text-xs text-[#64748B]">
+            {hardCopyInStockCount > 0
+              ? `${hardCopyInStockCount} ${hardCopyInStockCount === 1 ? 'title' : 'titles'} ready in print & PDF`
+              : 'Every title shows hard copy availability on its page'}
+          </p>
         </div>
 
         {isDuoShowcase ? (
@@ -526,7 +576,19 @@ export function HomePage({
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#64748B] mt-0.5">{book.format} · Instant protected delivery</p>
+                        <p className="text-xs text-[#64748B] mt-0.5">
+                          {hasHardCopyOption(book) ? (
+                            <>
+                              Digital PDF · Hard copy{' '}
+                              <span className="font-mono text-[#0B1F3A]">
+                                {formatMoney(book.hardCopyPriceUgx!, currency, exchangeRate.ugxPerUsd)}
+                              </span>
+                              {!isHardCopyInStock(book, 1) ? ' (Out of stock)' : ''}
+                            </>
+                          ) : (
+                            `${book.format} · Instant protected delivery`
+                          )}
+                        </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -536,15 +598,15 @@ export function HomePage({
                           className="inline-flex h-11 items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-5 text-xs font-semibold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <BookOpen className="h-3.5 w-3.5 text-[#9E7426]" />
-                          Read Preview
+                          {hasHardCopyOption(book) ? 'Choose Edition' : 'Read Preview'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => onAddToCart(book)}
+                          onClick={() => onAddToCart(book, 'digital')}
                           className="inline-flex h-11 items-center gap-2 rounded-md bg-[#0B1F3A] px-5 text-xs font-semibold text-white hover:bg-[#132D52] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
                           <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
-                          Add to Bag
+                          Add PDF
                         </button>
                       </div>
                     </div>
@@ -554,7 +616,7 @@ export function HomePage({
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8">
+          <div className={featuredGridClass}>
             {featuredBooks.map((book) => (
               <BookCard
                 key={book.id}

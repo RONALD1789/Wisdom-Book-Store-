@@ -22,6 +22,9 @@ export const BOOK_SHEET_HEADERS = [
   'Summary',
   'Description',
   'Preview Excerpt',
+  'Hard Copy Enabled',
+  'Hard Copy Price (UGX)',
+  'Hard Copy Stock',
   'Has PDF',
   'Downloads',
   'Last Updated',
@@ -50,6 +53,10 @@ export interface SheetBookRow {
   summary?: string;
   description?: string;
   previewExcerpt?: string;
+  hardCopyEnabled?: boolean;
+  hardCopyPriceUgx?: number | null;
+  hardCopyPriceRaw?: string;
+  hardCopyStock?: number | null;
 }
 
 export interface SheetFieldChange {
@@ -217,6 +224,11 @@ function bookToRow(book: Book): (string | number | boolean)[] {
     book.summary || '',
     book.description || '',
     book.previewExcerpt || '',
+    Boolean(book.hardCopyEnabled),
+    book.hardCopyPriceUgx ?? '',
+    typeof book.hardCopyStock === 'number' && Number.isFinite(book.hardCopyStock)
+      ? book.hardCopyStock
+      : '',
     Boolean(book.hasPdf),
     book.downloadCount ?? 0,
     book.updatedAt || '',
@@ -249,6 +261,9 @@ async function applyCatalogFormatting(
     260, // Summary
     320, // Description
     260, // Preview Excerpt
+    130, // Hard Copy Enabled
+    150, // Hard Copy Price (UGX)
+    125, // Hard Copy Stock
     90,  // Has PDF
     95,  // Downloads
     170, // Last Updated
@@ -296,7 +311,7 @@ async function applyCatalogFormatting(
           sheetId,
           startRowIndex: 0,
           endRowIndex: 1,
-          startColumnIndex: 19,
+          startColumnIndex: 22,
           endColumnIndex: BOOK_SHEET_HEADERS.length,
         },
         cell: {
@@ -417,7 +432,7 @@ export async function createBooksSpreadsheet(
   const url = created.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
 
   const values = [Array.from(BOOK_SHEET_HEADERS), ...books.map(bookToRow)];
-  const range = `${quoteSheetTab(sheetName)}!A1:V${values.length}`;
+  const range = `${quoteSheetTab(sheetName)}!A1:Y${values.length}`;
 
   await sheetsRequest(
     accessToken,
@@ -453,11 +468,11 @@ export async function pushBooksToSheet(
   // Clear old rows first so removed books don't linger
   await sheetsRequest(
     accessToken,
-    `/${encodeURIComponent(meta.spreadsheetId)}/values/${encodeURIComponent(`${tab}!A1:V1000`)}:clear`,
+    `/${encodeURIComponent(meta.spreadsheetId)}/values/${encodeURIComponent(`${tab}!A1:Y1000`)}:clear`,
     { method: 'POST', body: JSON.stringify({}) }
   );
 
-  const range = `${tab}!A1:V${values.length}`;
+  const range = `${tab}!A1:Y${values.length}`;
   await sheetsRequest(
     accessToken,
     `/${encodeURIComponent(meta.spreadsheetId)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`,
@@ -510,7 +525,7 @@ export async function pullBooksFromSheet(
   config: GoogleSheetConfig
 ): Promise<{ rows: SheetBookRow[]; meta: GoogleSheetConfig }> {
   const meta = await fetchSpreadsheetMeta(accessToken, config.spreadsheetId, config.sheetName);
-  const range = `${quoteSheetTab(meta.sheetName)}!A1:V1000`;
+  const range = `${quoteSheetTab(meta.sheetName)}!A1:Y1000`;
 
   const res = await sheetsRequest<{ values?: unknown[][] }>(
     accessToken,
@@ -552,6 +567,9 @@ export async function pullBooksFromSheet(
     summary: findCol('summary'),
     description: findCol('description'),
     previewExcerpt: findCol('preview excerpt', 'excerpt'),
+    hardCopyEnabled: findCol('hard copy enabled', 'hard copy', 'print available'),
+    hardCopyPriceUgx: findCol('hard copy price ugx', 'hard copy price', 'print price ugx', 'print price'),
+    hardCopyStock: findCol('hard copy stock', 'print stock', 'stock'),
   };
 
   if (col.title === -1) {
@@ -616,6 +634,27 @@ export async function pullBooksFromSheet(
       summary: col.summary >= 0 ? strAt(r, col.summary) : undefined,
       description: col.description >= 0 ? strAt(r, col.description) : undefined,
       previewExcerpt: col.previewExcerpt >= 0 ? strAt(r, col.previewExcerpt) : undefined,
+      hardCopyEnabled:
+        col.hardCopyEnabled >= 0 ? parseBoolCell(cellAt(r, col.hardCopyEnabled)) : undefined,
+      hardCopyPriceUgx:
+        col.hardCopyPriceUgx >= 0
+          ? strAt(r, col.hardCopyPriceUgx) === ''
+            ? null
+            : (() => {
+                const n = parseNumberCell(cellAt(r, col.hardCopyPriceUgx));
+                return n !== undefined && n > 0 ? Math.round(n) : undefined;
+              })()
+          : undefined,
+      hardCopyPriceRaw: col.hardCopyPriceUgx >= 0 ? strAt(r, col.hardCopyPriceUgx) : undefined,
+      hardCopyStock:
+        col.hardCopyStock >= 0
+          ? strAt(r, col.hardCopyStock) === ''
+            ? null
+            : (() => {
+                const n = parseNumberCell(cellAt(r, col.hardCopyStock));
+                return n !== undefined && n >= 0 ? Math.round(n) : undefined;
+              })()
+          : undefined,
     });
   }
 
@@ -824,6 +863,49 @@ export function computeSheetDiff(
         });
         payload.previewExcerpt = row.previewExcerpt;
       }
+      if (
+        row.hardCopyEnabled !== undefined &&
+        row.hardCopyEnabled !== Boolean(existing.hardCopyEnabled)
+      ) {
+        changes.push({
+          field: 'hardCopyEnabled',
+          label: 'Hard Copy Enabled',
+          before: Boolean(existing.hardCopyEnabled) ? 'Yes' : 'No',
+          after: row.hardCopyEnabled ? 'Yes' : 'No',
+        });
+        payload.hardCopyEnabled = row.hardCopyEnabled;
+      }
+      if (row.hardCopyPriceUgx !== undefined) {
+        const prev = existing.hardCopyPriceUgx ?? null;
+        if (row.hardCopyPriceUgx !== null && row.hardCopyPriceUgx < 1000) {
+          warnings.push(
+            `Row ${row.rowNumber} ("${existing.title}"): Hard Copy Price "${row.hardCopyPriceRaw}" must be at least UGX 1,000 — left unchanged.`
+          );
+        } else if (row.hardCopyPriceUgx !== prev) {
+          changes.push({
+            field: 'hardCopyPriceUgx',
+            label: 'Hard Copy Price (UGX)',
+            before: prev ? prev.toLocaleString() : '(none)',
+            after: row.hardCopyPriceUgx ? row.hardCopyPriceUgx.toLocaleString() : '(none)',
+          });
+          payload.hardCopyPriceUgx = row.hardCopyPriceUgx;
+        }
+      }
+      if (row.hardCopyStock !== undefined) {
+        const prev =
+          typeof existing.hardCopyStock === 'number' && Number.isFinite(existing.hardCopyStock)
+            ? existing.hardCopyStock
+            : null;
+        if (row.hardCopyStock !== prev) {
+          changes.push({
+            field: 'hardCopyStock',
+            label: 'Hard Copy Stock',
+            before: prev !== null ? String(prev) : '(unlimited)',
+            after: row.hardCopyStock !== null ? String(row.hardCopyStock) : '(unlimited)',
+          });
+          payload.hardCopyStock = row.hardCopyStock;
+        }
+      }
 
       if (changes.length > 0) {
         updates.push({
@@ -891,6 +973,17 @@ export function computeSheetDiff(
           summary: row.summary || `${row.title} by ${row.author}.`,
           description: row.description || row.summary || `${row.title} by ${row.author}.`,
           previewExcerpt: row.previewExcerpt || '',
+          hardCopyEnabled: Boolean(
+            row.hardCopyEnabled && typeof row.hardCopyPriceUgx === 'number' && row.hardCopyPriceUgx >= 1000
+          ),
+          hardCopyPriceUgx:
+            typeof row.hardCopyPriceUgx === 'number' && row.hardCopyPriceUgx >= 1000
+              ? row.hardCopyPriceUgx
+              : null,
+          hardCopyStock:
+            typeof row.hardCopyStock === 'number' && row.hardCopyStock >= 0
+              ? row.hardCopyStock
+              : null,
         },
       });
     }

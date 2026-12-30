@@ -217,6 +217,9 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
     featured: false,
     bestseller: false,
     newArrival: true,
+    hardCopyEnabled: false,
+    hardCopyPriceUgx: '',
+    hardCopyStock: '',
   });
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -850,6 +853,9 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
       featured: false,
       bestseller: false,
       newArrival: true,
+      hardCopyEnabled: false,
+      hardCopyPriceUgx: '',
+      hardCopyStock: '',
     });
     resetBookUploadState();
     setBookModalOpen(true);
@@ -877,6 +883,12 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
       featured: book.featured,
       bestseller: book.bestseller,
       newArrival: book.newArrival,
+      hardCopyEnabled: Boolean(book.hardCopyEnabled),
+      hardCopyPriceUgx: book.hardCopyPriceUgx ? String(book.hardCopyPriceUgx) : '',
+      hardCopyStock:
+        typeof book.hardCopyStock === 'number' && Number.isFinite(book.hardCopyStock)
+          ? String(book.hardCopyStock)
+          : '',
     });
     resetBookUploadState();
     setBookModalOpen(true);
@@ -1168,12 +1180,30 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
       );
       showNotice(
         status === 'paid'
-          ? 'Order marked paid and PDF download links issued.'
+          ? 'Order marked paid — digital links issued and hard copy stock updated.'
           : `Order status updated to ${status}.`
       );
       await loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update order status.');
+    }
+  };
+
+  const handleUpdateFulfillment = async (
+    orderId: string,
+    fulfillmentStatus: NonNullable<Order['fulfillmentStatus']>
+  ) => {
+    setError('');
+    try {
+      await apiFetch(
+        `/api/admin/orders/${encodeURIComponent(orderId)}/fulfillment`,
+        { method: 'PUT', body: JSON.stringify({ fulfillmentStatus }) },
+        true
+      );
+      showNotice(`Hard copy status updated to ${fulfillmentStatus.replace(/_/g, ' ')}.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update fulfillment status.');
     }
   };
 
@@ -2406,7 +2436,13 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                     </td>
                     <td className="px-4 py-3 text-xs text-[#526074]">{book.category}</td>
                     <td className="px-4 py-3 font-medium tabular-nums text-[#0B1F3A]">
-                      {formatUgx(book.priceUgx)}
+                      <p>{formatUgx(book.priceUgx)} <span className="text-[11px] font-normal text-[#64748B]">PDF</span></p>
+                      {book.hardCopyEnabled && typeof book.hardCopyPriceUgx === 'number' && book.hardCopyPriceUgx >= 1000 && (
+                        <p className="text-[11px] font-medium text-[#9E7426] mt-0.5">
+                          {formatUgx(book.hardCopyPriceUgx)} Print
+                          {typeof book.hardCopyStock === 'number' ? ` · ${book.hardCopyStock} left` : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-[#526074] tabular-nums">
                       {book.hasPdf
@@ -2481,16 +2517,17 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
               <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
                 <tr>
                   <th className="px-4 py-3">Reference</th>
-                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Customer &amp; Delivery</th>
+                  <th className="px-4 py-3">Editions</th>
                   <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Payment</th>
+                  <th className="px-4 py-3">Fulfillment</th>
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F2F5]">
                 {data.orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-[#F8F9FB]">
+                  <tr key={order.id} className="hover:bg-[#F8F9FB] align-top">
                     <td className="px-4 py-3">
                       <p className="font-mono text-xs font-semibold text-[#0B1F3A]">{order.txRef}</p>
                       <p className="text-[11px] text-[#64748B]">
@@ -2500,9 +2537,35 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                     <td className="px-4 py-3">
                       <p className="font-medium text-[#0B1F3A]">{order.customerName}</p>
                       <p className="text-xs text-[#64748B]">{order.customerEmail}</p>
+                      {order.customerPhone && (
+                        <p className="text-[11px] text-[#526074] font-mono">{order.customerPhone}</p>
+                      )}
+                      {order.hasHardCopy && (
+                        <p className="mt-1 text-[11px] text-[#9E7426] max-w-[220px]">
+                          {order.deliveryMethod === 'pickup'
+                            ? 'Store Pickup (Kampala)'
+                            : `Deliver: ${order.deliveryAddress || ''}${order.deliveryCity ? `, ${order.deliveryCity}` : ''}`}
+                          {order.deliveryNotes ? ` · ${order.deliveryNotes}` : ''}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#334155] space-y-1">
+                      {order.items.map((it, idx) => (
+                        <div key={`${it.bookId}-${it.edition || 'digital'}-${idx}`}>
+                          <span className="font-medium text-[#0B1F3A]">{it.title}</span>{' '}
+                          <span className="text-[#64748B]">
+                            ({it.edition === 'hard_copy' ? 'Hard Copy' : 'PDF'} × {it.quantity})
+                          </span>
+                        </div>
+                      ))}
                     </td>
                     <td className="px-4 py-3 tabular-nums font-semibold text-[#0B1F3A]">
                       {order.currency} {order.chargedAmount.toLocaleString()}
+                      {order.deliveryFeeUgx && order.deliveryFeeUgx > 0 ? (
+                        <span className="block text-[10px] font-normal text-[#64748B]">
+                          incl. UGX {order.deliveryFeeUgx.toLocaleString()} delivery
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <select
@@ -2517,8 +2580,33 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                         <option value="failed">failed</option>
                         <option value="refunded">refunded</option>
                       </select>
+                      <p className="mt-1 text-[10px] text-[#64748B]">{order.emailStatus}</p>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#64748B]">{order.emailStatus}</td>
+                    <td className="px-4 py-3">
+                      {order.hasHardCopy ? (
+                        <select
+                          value={
+                            order.fulfillmentStatus && order.fulfillmentStatus !== 'not_required'
+                              ? order.fulfillmentStatus
+                              : 'pending'
+                          }
+                          onChange={(e) =>
+                            handleUpdateFulfillment(
+                              order.id,
+                              e.target.value as NonNullable<Order['fulfillmentStatus']>
+                            )
+                          }
+                          className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="ready_for_pickup">Ready for pickup</option>
+                          <option value="shipped">Shipped</option>
+                          <option value="delivered">Delivered</option>
+                        </select>
+                      ) : (
+                        <span className="text-xs text-[#94A3B8]">Digital only</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right">
                       {order.status === 'paid' && (
                         <button
@@ -2838,6 +2926,27 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                 />
               </div>
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                Hard Copy Delivery Fee (UGX)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={5000000}
+                value={settingsDraft.hardCopyDeliveryFeeUgx ?? 0}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    hardCopyDeliveryFeeUgx: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
+              />
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Applied automatically when a buyer chooses doorstep delivery for printed books. Set 0 for free pickup / arranged delivery.
+              </p>
+            </div>
             <button
               type="submit"
               className="rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
@@ -3049,6 +3158,62 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                   className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
                 />
               </div>
+            </div>
+
+            {/* Hard Copy (Printed Edition) Settings */}
+            <div className="rounded-md border border-[#DCE1E8] bg-[#F7F8FA] p-4 space-y-3">
+              <label className="flex items-center gap-2.5 text-sm font-semibold text-[#0B1F3A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bookForm.hardCopyEnabled}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setBookForm((prev) => ({
+                      ...prev,
+                      hardCopyEnabled: checked,
+                      format: checked ? 'Print & PDF' : prev.format,
+                    }));
+                  }}
+                  className="h-4 w-4 accent-[#0B1F3A]"
+                />
+                <span>Also sell a printed Hard Copy of this book</span>
+              </label>
+
+              {bookForm.hardCopyEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1">
+                      Hard Copy Price (UGX) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1000}
+                      value={bookForm.hardCopyPriceUgx}
+                      onChange={(e) =>
+                        setBookForm({ ...bookForm, hardCopyPriceUgx: e.target.value })
+                      }
+                      placeholder="e.g. 45000"
+                      className="w-full rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1">
+                      Stock Quantity <span className="font-normal text-[#64748B]">(Optional)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={bookForm.hardCopyStock}
+                      onChange={(e) =>
+                        setBookForm({ ...bookForm, hardCopyStock: e.target.value })
+                      }
+                      placeholder="Leave blank if always available"
+                      className="w-full rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

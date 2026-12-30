@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.tsx';
 
 export type AppPage = 'home' | 'catalog' | 'offers' | 'account' | 'admin';
@@ -9,6 +9,7 @@ interface HeaderProps {
   onNavigate: (page: AppPage) => void;
   cartCount: number;
   onOpenCart: () => void;
+  onSearchSubmit?: (query: string) => void;
   storeName?: string;
   accentColor?: string;
   logoUrl?: string;
@@ -27,20 +28,24 @@ export function Header({
   onNavigate,
   cartCount,
   onOpenCart,
+  onSearchSubmit,
   storeName = 'Wisdom Book Store',
   accentColor = '#C6973F',
   logoUrl = '',
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState('');
 
   const handleNav = (page: AppPage) => {
     onNavigate(page);
     setMobileOpen(false);
+    setSearchOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E8EE] bg-white/92 backdrop-blur-lg">
+    <header className="sticky top-0 z-40 border-b border-[#E5E8EE] bg-white/95 backdrop-blur-lg">
       <div className="mx-auto flex h-[68px] sm:h-[74px] max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Brand wordmark / official logo */}
         <button
@@ -85,8 +90,27 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Quick search trigger + single primary Bag action */}
+        <div className="flex items-center gap-2 shrink-0">
+          {onSearchSubmit && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((v) => !v);
+                setMobileOpen(false);
+              }}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                searchOpen
+                  ? 'border-[#0B1F3A] bg-[#F7F8FA] text-[#0B1F3A]'
+                  : 'border-[#E2E6EC] text-[#526074] hover:text-[#0B1F3A] hover:bg-[#F7F8FA]'
+              }`}
+              aria-label="Search books"
+              aria-expanded={searchOpen}
+            >
+              {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenCart}
@@ -99,7 +123,10 @@ export function Header({
 
           <button
             type="button"
-            onClick={() => setMobileOpen((v) => !v)}
+            onClick={() => {
+              setMobileOpen((v) => !v);
+              setSearchOpen(false);
+            }}
             className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
             aria-label="Toggle menu"
           >
@@ -107,6 +134,37 @@ export function Header({
           </button>
         </div>
       </div>
+
+      {searchOpen && onSearchSubmit && (
+        <div className="border-t border-[#E5E8EE] bg-[#F7F8FA]">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSearchSubmit(headerQuery.trim());
+              setSearchOpen(false);
+            }}
+            className="mx-auto flex max-w-3xl items-center gap-2.5 px-4 sm:px-6 py-3"
+          >
+            <div className="relative flex-1">
+              <Search className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                autoFocus
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder="Search titles, authors, or topics..."
+                className="w-full rounded-md border border-[#DCE1E8] bg-white pl-10 pr-3 py-2 text-sm text-[#0B1F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-md bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Search
+            </button>
+          </form>
+        </div>
+      )}
 
       {mobileOpen && (
         <nav

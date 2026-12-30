@@ -43,6 +43,7 @@ import {
   type DownloadLinkInfo,
   type ExchangeRateState,
   type Order,
+  type OrderEdition,
   type OrderItem,
   type SiteContent,
   type Testimonial,
@@ -156,6 +157,15 @@ function buildPublicBook(b: Book): Book {
     downloadCount: b.downloadCount,
     rating: b.rating,
     reviewCount: b.reviewCount,
+    hardCopyEnabled: Boolean(b.hardCopyEnabled && typeof b.hardCopyPriceUgx === 'number' && b.hardCopyPriceUgx >= 1000),
+    hardCopyPriceUgx:
+      typeof b.hardCopyPriceUgx === 'number' && b.hardCopyPriceUgx >= 1000
+        ? b.hardCopyPriceUgx
+        : null,
+    hardCopyStock:
+      typeof b.hardCopyStock === 'number' && Number.isFinite(b.hardCopyStock)
+        ? Math.max(0, Math.round(b.hardCopyStock))
+        : null,
     createdAt: b.createdAt,
     updatedAt: b.updatedAt,
   };
@@ -235,10 +245,27 @@ async function fulfillPaidOrder(
     }
   }
 
+  const hasHardCopy = order.items.some((it) => it.edition === 'hard_copy');
+  order.hasHardCopy = hasHardCopy;
+  if (hasHardCopy) {
+    if (!order.fulfillmentStatus || order.fulfillmentStatus === 'not_required') {
+      order.fulfillmentStatus = 'pending';
+    }
+  } else {
+    order.fulfillmentStatus = 'not_required';
+  }
+
   const links: DownloadLinkInfo[] = [];
   for (const item of order.items) {
     const book = db.books.find((b) => b.id === item.bookId);
-    if (book && book.hasPdf) {
+    if (!book) continue;
+    if (item.edition === 'hard_copy') {
+      if (typeof book.hardCopyStock === 'number' && Number.isFinite(book.hardCopyStock)) {
+        book.hardCopyStock = Math.max(0, Math.round(book.hardCopyStock) - item.quantity);
+      }
+      continue;
+    }
+    if (book.hasPdf) {
       const tokenRecord = createSignedDownloadToken({
         orderId: order.id,
         bookId: book.id,
@@ -741,6 +768,7 @@ async function startServer(): Promise<void> {
         location: db.settings.location,
         linkExpiryHours: db.settings.linkExpiryHours,
         maxDownloadsPerPurchase: db.settings.maxDownloadsPerPurchase,
+        hardCopyDeliveryFeeUgx: Math.max(0, Math.round(Number(db.settings.hardCopyDeliveryFeeUgx) || 0)),
       },
       exchangeRate: rate,
       paymentConfig: {
@@ -773,9 +801,14 @@ async function startServer(): Promise<void> {
     let subtotalUgx = 0;
     for (const raw of itemsInput) {
       const book = db.books.find((b) => b.id === String(raw?.bookId || ''));
-      const qty = Math.min(20, Math.max(1, Number(raw?.quantity || 1)));
+      const qty = Math.min(20, Math.max(1, Math.floor(Number(raw?.quantity || 1))));
+      const edition: OrderEdition = raw?.edition === 'hard_copy' ? 'hard_copy' : 'digital';
       if (book && Number.isFinite(qty)) {
-        subtotalUgx += book.priceUgx * qty;
+        if (edition === 'hard_copy' && book.hardCopyEnabled && typeof book.hardCopyPriceUgx === 'number' && book.hardCopyPriceUgx >= 1000) {
+          subtotalUgx += book.hardCopyPriceUgx * qty;
+        } else {
+          subtotalUgx += book.priceUgx * qty;
+        }
       }
     }
 
@@ -821,27 +854,97 @@ async function startServer(): Promise<void> {
 
       const orderItems: OrderItem[] = [];
       let subtotalUgx = 0;
+      let hasHardCopy = false;
 
       for (const raw of itemsInput) {
         const bookId = String(raw?.bookId || '');
         const qty = Math.min(20, Math.max(1, Math.floor(Number(raw?.quantity || 1))));
+        const edition: OrderEdition = raw?.edition === 'hard_copy' ? 'hard_copy' : 'digital';
         const book = db.books.find((b) => b.id === bookId);
         if (!book) {
           res.status(400).json({ error: 'One of the books in your cart is no longer available.' });
           return;
         }
-        const lineTotalUgx = book.priceUgx * qty;
+
+        let unitPriceUgx = book.priceUgx;
+        let itemHasPdf = Boolean(book.hasPdf);
+
+        if (edition === 'hard_copy') {
+          if (
+            !book.hardCopyEnabled ||
+            typeof book.hardCopyPriceUgx !== 'number' ||
+            book.hardCopyPriceUgx < 1000
+          ) {
+            res.status(400).json({
+              error: `Hard copy edition is currently not available for "${book.title}".`,
+            });
+            return;
+          }
+          if (
+            typeof book.hardCopyStock === 'number' &&
+            Number.isFinite(book.hardCopyStock) &&
+            book.hardCopyStock < qty
+          ) {
+            res.status(400).json({
+              error:
+                book.hardCopyStock <= 0
+                  ? `Sorry, hard copies of "${book.title}" are currently out of stock.`
+                  : `Only ${book.hardCopyStock} hard copy unit(s) of "${book.title}" left in stock.`,
+            });
+            return;
+          }
+          unitPriceUgx = book.hardCopyPriceUgx;
+          itemHasPdf = false;
+          hasHardCopy = true;
+        }
+
+        const lineTotalUgx = unitPriceUgx * qty;
         subtotalUgx += lineTotalUgx;
         orderItems.push({
           bookId: book.id,
           title: book.title,
           author: book.author,
           quantity: qty,
-          unitPriceUgx: book.priceUgx,
+          unitPriceUgx,
           lineTotalUgx,
-          hasPdf: book.hasPdf,
+          hasPdf: itemHasPdf,
+          edition,
           coverUrl: book.coverUrl,
         });
+      }
+
+      // Hard copy delivery/pickup validation
+      let deliveryMethod: 'delivery' | 'pickup' | undefined;
+      let deliveryAddress: string | undefined;
+      let deliveryCity: string | undefined;
+      let deliveryNotes: string | undefined;
+      let deliveryFeeUgx = 0;
+
+      if (hasHardCopy) {
+        if (customerPhone.replace(/\D/g, '').length < 7) {
+          res.status(400).json({
+            error: 'Please enter a valid phone number so we can coordinate your hard copy delivery or pickup.',
+          });
+          return;
+        }
+        deliveryMethod = req.body?.deliveryMethod === 'pickup' ? 'pickup' : 'delivery';
+        if (deliveryMethod === 'delivery') {
+          const addr = String(req.body?.deliveryAddress || '').trim().slice(0, 300);
+          const city = String(req.body?.deliveryCity || '').trim().slice(0, 100);
+          const notes = String(req.body?.deliveryNotes || '').trim().slice(0, 400);
+          if (addr.length < 5) {
+            res.status(400).json({
+              error: 'Please provide your delivery address or landmark for hard copy shipping.',
+            });
+            return;
+          }
+          deliveryAddress = addr;
+          deliveryCity = city || 'Kampala';
+          deliveryNotes = notes || undefined;
+          deliveryFeeUgx = Math.max(0, Math.round(Number(db.settings.hardCopyDeliveryFeeUgx) || 0));
+        } else {
+          deliveryNotes = String(req.body?.deliveryNotes || '').trim().slice(0, 400) || undefined;
+        }
       }
 
       let discountUgx = 0;
@@ -855,7 +958,7 @@ async function startServer(): Promise<void> {
         }
       }
 
-      const totalUgx = Math.max(1000, subtotalUgx - discountUgx);
+      const totalUgx = Math.max(1000, subtotalUgx - discountUgx) + deliveryFeeUgx;
       const rate = await fetchLiveExchangeRate(false);
       const chargedAmount =
         currency === 'USD'
@@ -886,6 +989,13 @@ async function startServer(): Promise<void> {
         status: 'pending',
         emailStatus: 'pending',
         isTestOrder: !isFlutterwaveConfigured(),
+        hasHardCopy,
+        deliveryMethod,
+        deliveryAddress,
+        deliveryCity,
+        deliveryNotes,
+        deliveryFeeUgx,
+        fulfillmentStatus: hasHardCopy ? 'pending' : 'not_required',
         items: orderItems,
         createdAt: new Date().toISOString(),
       };
@@ -1295,9 +1405,9 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const item = order.items.find((it) => it.bookId === bookId);
-    if (!item) {
-      res.status(404).json({ error: 'Book not found on this order.' });
+    const item = order.items.find((it) => it.bookId === bookId && it.edition !== 'hard_copy');
+    if (!item || !item.hasPdf) {
+      res.status(400).json({ error: 'No downloadable PDF edition found for this book on your order.' });
       return;
     }
 
@@ -1613,6 +1723,53 @@ async function startServer(): Promise<void> {
             changed = true;
           }
         }
+        if (typeof u.hardCopyEnabled === 'boolean' && u.hardCopyEnabled !== Boolean(book.hardCopyEnabled)) {
+          book.hardCopyEnabled = u.hardCopyEnabled;
+          if (u.hardCopyEnabled && book.format === 'Digital PDF') {
+            book.format = 'Print & PDF';
+          }
+          changed = true;
+        }
+        if (u.hardCopyPriceUgx !== undefined) {
+          const nextHp =
+            u.hardCopyPriceUgx === null || u.hardCopyPriceUgx === ''
+              ? null
+              : Math.round(Number(u.hardCopyPriceUgx));
+          if (nextHp === null) {
+            if ((book.hardCopyPriceUgx ?? null) !== null) {
+              book.hardCopyPriceUgx = null;
+              changed = true;
+            }
+          } else if (
+            Number.isFinite(nextHp) &&
+            nextHp >= 1000 &&
+            nextHp <= 100_000_000 &&
+            nextHp !== book.hardCopyPriceUgx
+          ) {
+            book.hardCopyPriceUgx = nextHp;
+            changed = true;
+          }
+        }
+        if (u.hardCopyStock !== undefined) {
+          const nextStock =
+            u.hardCopyStock === null || u.hardCopyStock === ''
+              ? null
+              : Math.round(Number(u.hardCopyStock));
+          if (nextStock === null) {
+            if ((book.hardCopyStock ?? null) !== null) {
+              book.hardCopyStock = null;
+              changed = true;
+            }
+          } else if (
+            Number.isFinite(nextStock) &&
+            nextStock >= 0 &&
+            nextStock <= 1_000_000 &&
+            nextStock !== book.hardCopyStock
+          ) {
+            book.hardCopyStock = nextStock;
+            changed = true;
+          }
+        }
 
         if (changed) {
           book.updatedAt = nowIso;
@@ -1682,6 +1839,21 @@ async function startServer(): Promise<void> {
           downloadCount: 0,
           rating: 0,
           reviewCount: 0,
+          hardCopyEnabled: Boolean(c.hardCopyEnabled && Number(c.hardCopyPriceUgx) >= 1000),
+          hardCopyPriceUgx:
+            c.hardCopyPriceUgx !== undefined &&
+            c.hardCopyPriceUgx !== null &&
+            c.hardCopyPriceUgx !== '' &&
+            Number(c.hardCopyPriceUgx) >= 1000
+              ? Math.round(Number(c.hardCopyPriceUgx))
+              : null,
+          hardCopyStock:
+            c.hardCopyStock !== undefined &&
+            c.hardCopyStock !== null &&
+            c.hardCopyStock !== '' &&
+            Number(c.hardCopyStock) >= 0
+              ? Math.round(Number(c.hardCopyStock))
+              : null,
           createdAt: nowIso,
           updatedAt: nowIso,
         };
@@ -1766,6 +1938,29 @@ async function startServer(): Promise<void> {
         const now = new Date().toISOString();
         const skipStarterPdf =
           req.body?.skipStarterPdf === 'true' || req.body?.skipStarterPdf === true;
+        const hardCopyEnabled =
+          req.body?.hardCopyEnabled === 'true' || req.body?.hardCopyEnabled === true;
+        const rawHardCopyPrice = String(req.body?.hardCopyPriceUgx ?? '').trim();
+        const parsedHardCopyPrice = rawHardCopyPrice ? Math.round(Number(rawHardCopyPrice)) : null;
+        if (
+          hardCopyEnabled &&
+          (parsedHardCopyPrice === null || !Number.isFinite(parsedHardCopyPrice) || parsedHardCopyPrice < 1000)
+        ) {
+          res.status(400).json({
+            error: 'Please set a valid hard copy price of at least UGX 1,000 when hard copy sales are enabled.',
+          });
+          return;
+        }
+        const rawHardCopyStock = String(req.body?.hardCopyStock ?? '').trim();
+        const parsedHardCopyStock =
+          rawHardCopyStock !== '' && Number.isFinite(Number(rawHardCopyStock))
+            ? Math.min(1_000_000, Math.max(0, Math.round(Number(rawHardCopyStock))))
+            : null;
+        const resolvedFormat: BookFormat =
+          hardCopyEnabled || String(req.body?.format || 'Digital PDF') === 'Print & PDF'
+            ? 'Print & PDF'
+            : 'Digital PDF';
+
         const book: Book = {
           id,
           title: title.slice(0, 140),
@@ -1782,9 +1977,7 @@ async function startServer(): Promise<void> {
           compareAtPriceUgx: req.body?.compareAtPriceUgx
             ? Math.max(0, Math.round(Number(req.body.compareAtPriceUgx))) || null
             : null,
-          format: (String(req.body?.format || 'Digital PDF') === 'Print & PDF'
-            ? 'Print & PDF'
-            : 'Digital PDF') as BookFormat,
+          format: resolvedFormat,
           pages: Math.max(1, Math.round(Number(req.body?.pages || 120))),
           language: String(req.body?.language || 'English').trim().slice(0, 40),
           isbn: String(req.body?.isbn || '').trim().slice(0, 40) || undefined,
@@ -1805,6 +1998,12 @@ async function startServer(): Promise<void> {
           downloadCount: 0,
           rating: 5.0,
           reviewCount: 0,
+          hardCopyEnabled,
+          hardCopyPriceUgx:
+            parsedHardCopyPrice !== null && Number.isFinite(parsedHardCopyPrice) && parsedHardCopyPrice >= 1000
+              ? parsedHardCopyPrice
+              : null,
+          hardCopyStock: parsedHardCopyStock,
           createdAt: now,
           updatedAt: now,
         };
@@ -1939,6 +2138,44 @@ async function startServer(): Promise<void> {
         if (req.body?.publishedYear !== undefined) {
           const yr = Math.round(Number(req.body.publishedYear));
           if (Number.isFinite(yr) && yr >= 1900 && yr <= 2035) book.publishedYear = yr;
+        }
+        if (req.body?.hardCopyEnabled !== undefined) {
+          book.hardCopyEnabled =
+            req.body.hardCopyEnabled === 'true' || req.body.hardCopyEnabled === true;
+        }
+        if (req.body?.hardCopyPriceUgx !== undefined) {
+          const rawHp = String(req.body.hardCopyPriceUgx ?? '').trim();
+          if (!rawHp) {
+            book.hardCopyPriceUgx = null;
+          } else {
+            const hp = Math.round(Number(rawHp));
+            if (Number.isFinite(hp) && hp >= 1000 && hp <= 100_000_000) {
+              book.hardCopyPriceUgx = hp;
+            }
+          }
+        }
+        if (req.body?.hardCopyStock !== undefined) {
+          const rawStock = String(req.body.hardCopyStock ?? '').trim();
+          if (!rawStock) {
+            book.hardCopyStock = null;
+          } else {
+            const st = Math.round(Number(rawStock));
+            if (Number.isFinite(st) && st >= 0 && st <= 1_000_000) {
+              book.hardCopyStock = st;
+            }
+          }
+        }
+        if (
+          book.hardCopyEnabled &&
+          (typeof book.hardCopyPriceUgx !== 'number' || book.hardCopyPriceUgx < 1000)
+        ) {
+          res.status(400).json({
+            error: 'Please set a valid hard copy price of at least UGX 1,000 when hard copy sales are enabled.',
+          });
+          return;
+        }
+        if (book.hardCopyEnabled && book.format === 'Digital PDF') {
+          book.format = 'Print & PDF';
         }
 
         book.updatedAt = new Date().toISOString();
@@ -2225,6 +2462,12 @@ async function startServer(): Promise<void> {
     if (req.body?.fallbackUgxPerUsd !== undefined) {
       const r = Number(req.body.fallbackUgxPerUsd);
       if (Number.isFinite(r) && r >= 1000 && r <= 15000) s.fallbackUgxPerUsd = Math.round(r);
+    }
+    if (req.body?.hardCopyDeliveryFeeUgx !== undefined) {
+      const fee = Math.round(Number(req.body.hardCopyDeliveryFeeUgx));
+      if (Number.isFinite(fee) && fee >= 0 && fee <= 5_000_000) {
+        s.hardCopyDeliveryFeeUgx = fee;
+      }
     }
     saveStore();
     res.json({ settings: s });
@@ -2870,6 +3113,33 @@ async function startServer(): Promise<void> {
       }
     }
     order.status = nextStatus;
+    saveStore();
+    res.json({
+      order: {
+        ...order,
+        downloadLinks: order.status === 'paid' ? getOrderDownloadLinks(order.id) : [],
+      },
+    });
+  });
+
+  // Admin Update Hard Copy Fulfillment Status
+  app.put('/api/admin/orders/:id/fulfillment', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const order = db.orders.find((o) => o.id === req.params.id);
+    if (!order) {
+      res.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    if (!order.hasHardCopy && !order.items.some((it) => it.edition === 'hard_copy')) {
+      res.status(400).json({ error: 'This order does not contain any hard copy items.' });
+      return;
+    }
+    const nextFulfillment = String(req.body?.fulfillmentStatus || '');
+    if (!['pending', 'ready_for_pickup', 'shipped', 'delivered'].includes(nextFulfillment)) {
+      res.status(400).json({ error: 'Invalid fulfillment status.' });
+      return;
+    }
+    order.fulfillmentStatus = nextFulfillment as Order['fulfillmentStatus'];
     saveStore();
     res.json({
       order: {

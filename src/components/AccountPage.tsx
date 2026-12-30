@@ -204,23 +204,30 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
       </div>
 
       <div className="space-y-3">
-        {order.items.map((item) => {
-          const link = (order.downloadLinks || []).find((l) => l.bookId === item.bookId);
+        {order.items.map((item, idx) => {
+          const isHardCopy = item.edition === 'hard_copy';
+          const link = isHardCopy
+            ? undefined
+            : (order.downloadLinks || []).find((l) => l.bookId === item.bookId);
           const expired = link ? Date.parse(link.expiresAt) < Date.now() : true;
           const maxedOut = link ? link.downloadCount >= link.maxDownloads : false;
           const key = `${order.id}-${item.bookId}`;
 
           return (
             <div
-              key={item.bookId}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md bg-[#F8F9FB] border border-[#E6E9EF] p-3.5"
+              key={`${item.bookId}-${item.edition || 'digital'}-${idx}`}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm bg-[#F7F8FA] border border-[#E6E9EF] p-3.5"
             >
               <div>
                 <p className="font-serif text-lg font-semibold text-[#0B1F3A] leading-snug">
                   {item.title}
                 </p>
                 <p className="text-xs text-[#64748B]">
-                  {item.author} × {item.quantity}
+                  {item.author} ·{' '}
+                  <span className={isHardCopy ? 'font-medium text-[#9E7426]' : ''}>
+                    {isHardCopy ? 'Hard Copy (Printed)' : 'Digital PDF'}
+                  </span>{' '}
+                  × {item.quantity}
                   {link && (
                     <>
                       {' · '}
@@ -234,12 +241,12 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                 </p>
               </div>
 
-              {order.status === 'paid' && item.hasPdf && (
+              {order.status === 'paid' && !isHardCopy && item.hasPdf && (
                 <div className="flex items-center gap-2 shrink-0">
                   {link && !expired && !maxedOut ? (
                     <a
                       href={link.downloadUrl}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-sm bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] whitespace-nowrap"
                     >
                       <Download className="h-3.5 w-3.5 text-[#D8AF5E]" />
                       Download PDF
@@ -249,7 +256,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                       type="button"
                       disabled={refreshingKey === key}
                       onClick={() => handleRefreshLink(order, item.bookId, isGuest)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-white cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-white cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${refreshingKey === key ? 'animate-spin' : ''}`} />
                       Generate Fresh Link
@@ -257,10 +264,26 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   )}
                 </div>
               )}
+
+              {isHardCopy && (
+                <div className="text-xs text-[#526074] shrink-0 font-medium capitalize">
+                  {order.fulfillmentStatus && order.fulfillmentStatus !== 'not_required'
+                    ? order.fulfillmentStatus.replace(/_/g, ' ')
+                    : 'Pending'}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      {order.hasHardCopy && (
+        <p className="text-xs text-[#526074] pt-3 border-t border-[#F0F2F5]">
+          {order.deliveryMethod === 'pickup'
+            ? 'Store pickup in Kampala, Uganda.'
+            : `Delivery to ${order.deliveryAddress || 'provided address'}${order.deliveryCity ? `, ${order.deliveryCity}` : ''}.`}
+          {order.customerPhone ? ` Contact: ${order.customerPhone}` : ''}
+        </p>
+      )}
     </div>
   );
 

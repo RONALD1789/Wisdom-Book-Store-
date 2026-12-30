@@ -45,7 +45,7 @@ export async function sendOrderConfirmationEmail(
           `<tr>
             <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#0B1F3A;font-size:14px;">
               <strong>${escapeHtml(it.title)}</strong><br/>
-              <span style="color:#64748b;font-size:12px;">${escapeHtml(it.author)} &times; ${it.quantity}</span>
+              <span style="color:#64748b;font-size:12px;">${escapeHtml(it.author)} &middot; ${it.edition === 'hard_copy' ? 'Hard Copy (Printed)' : 'Digital PDF'} &times; ${it.quantity}</span>
             </td>
             <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#0B1F3A;font-size:14px;text-align:right;">
               UGX ${it.lineTotalUgx.toLocaleString()}
@@ -53,6 +53,20 @@ export async function sendOrderConfirmationEmail(
           </tr>`
       )
       .join('');
+
+    const hardCopyBlock = order.hasHardCopy
+      ? `<div style="margin:20px 0;padding:16px 18px;background:#f8f9fb;border:1px solid #e2e8f0;border-radius:6px;">
+          <h2 style="margin:0 0 8px 0;font-size:15px;color:#0B1F3A;font-family:Georgia,serif;">Hard Copy ${order.deliveryMethod === 'pickup' ? 'Store Pickup' : 'Delivery Details'}</h2>
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;">
+            ${
+              order.deliveryMethod === 'pickup'
+                ? 'Your printed book(s) are being prepared for pickup at Wisdom Book Store, Kampala, Uganda. We will contact you once ready.'
+                : `Shipping to: <strong>${escapeHtml(order.deliveryAddress || '')}</strong>${order.deliveryCity ? `, ${escapeHtml(order.deliveryCity)}` : ''}<br/>Contact phone: ${escapeHtml(order.customerPhone || '')}`
+            }
+            ${order.deliveryNotes ? `<br/>Notes: ${escapeHtml(order.deliveryNotes)}` : ''}
+          </p>
+        </div>`
+      : '';
 
     const downloadBlocks = links
       .map((l) => {
@@ -88,9 +102,18 @@ export async function sendOrderConfirmationEmail(
                 ? `<h2 style="margin:20px 0 8px 0;font-size:16px;color:#0B1F3A;font-family:Georgia,serif;">Your Private PDF Download Links</h2>${downloadBlocks}`
                 : ''
             }
+            ${hardCopyBlock}
             <h2 style="margin:24px 0 8px 0;font-size:16px;color:#0B1F3A;font-family:Georgia,serif;">Order Summary</h2>
             <table style="width:100%;border-collapse:collapse;">
               ${itemsRows}
+              ${
+                order.deliveryFeeUgx && order.deliveryFeeUgx > 0
+                  ? `<tr>
+                      <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#526074;font-size:13px;">Hard Copy Delivery Fee</td>
+                      <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#0B1F3A;font-size:13px;text-align:right;">UGX ${order.deliveryFeeUgx.toLocaleString()}</td>
+                    </tr>`
+                  : ''
+              }
               <tr>
                 <td style="padding:12px 0 0 0;font-size:15px;font-weight:700;color:#0B1F3A;">Total Paid</td>
                 <td style="padding:12px 0 0 0;font-size:15px;font-weight:700;color:#0B1F3A;text-align:right;">

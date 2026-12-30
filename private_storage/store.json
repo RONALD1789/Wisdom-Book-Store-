@@ -26,7 +26,8 @@
       "rating": 5,
       "reviewCount": 12,
       "createdAt": "2026-12-29T00:00:00.000Z",
-      "updatedAt": "2026-12-29T00:00:00.000Z"
+      "updatedAt": "2026-12-29T00:00:00.000Z",
+      "hardCopyEnabled": false
     },
     {
       "id": "bk-unfaithful-hare",
@@ -54,7 +55,66 @@
       "rating": 5,
       "reviewCount": 15,
       "createdAt": "2026-12-29T00:00:00.000Z",
-      "updatedAt": "2026-12-29T00:00:00.000Z"
+      "updatedAt": "2026-12-29T00:00:00.000Z",
+      "hardCopyEnabled": false
+    },
+    {
+      "id": "bk-art-of-being-a-babe",
+      "title": "The Art of Being a Babe",
+      "subtitle": "Understanding Heaven's Language of Humility, Surrender, and Childlike Faith",
+      "author": "Wandyaka Ronald",
+      "isOwnPublication": true,
+      "category": "Christian and Religious Books",
+      "description": "The world celebrates power, influence, titles, and self-reliance—yet throughout Scripture, God ordains strength through humble, teachable, surrendered hearts. In The Art of Being a Babe, Wandyaka Ronald explores what it means to remain childlike before God without being childish. Across ten chapters grounded in Scripture (Psalms 8:2, NKJV), readers walk through the lives of biblical figures like David, Joseph, Hannah, Daniel, Esther, Mary, and Timothy, alongside enduring testimonies from Hudson Taylor, Corrie ten Boom, George Müller, Brother Lawrence, William Carey, and Billy Graham. Each chapter closes with thoughtful reflection questions and a guided prayer.",
+      "summary": "A 10-chapter Christian book exploring humility, surrender, purity, and childlike faith—with biblical portraits, historical testimonies, reflection questions, and prayers.",
+      "previewExcerpt": "The world celebrates power, influence, titles, wealth, and visible greatness. Society teaches people to become louder, stronger, more aggressive, and more independent. Yet throughout Scripture, God repeatedly chooses the opposite.\n\nGod chooses shepherds over kings.\nGod chooses fishermen over scholars.\nGod chooses servants over celebrities.\nGod chooses babes.\n\nMany people misunderstand what it means to be a babe in the Kingdom of God. Spiritual babes are not weak in the way the world defines weakness. They are not foolish, passive, or irrelevant. A babe before God is someone who is teachable, dependent, humble, pure-hearted, trusting, and surrendered.\n\nThis is the kind of person heaven trusts.\n\nDavid was a babe before he became a king. Joseph was a babe before he ruled Egypt. Jeremiah was a babe before he became a prophet. Timothy was a babe before he became a leader. Jesus Himself entered the world as a child.\n\nThe world may ignore babes. But heaven announces them.",
+      "priceUgx": 25000,
+      "compareAtPriceUgx": 35000,
+      "format": "Digital PDF",
+      "hardCopyEnabled": false,
+      "pages": 132,
+      "language": "English",
+      "publishedYear": 2026,
+      "coverUrl": "/api/covers/cover-art-of-being-a-babe.jpg",
+      "featured": true,
+      "bestseller": true,
+      "newArrival": true,
+      "hasPdf": true,
+      "pdfSizeBytes": 2492621,
+      "downloadCount": 0,
+      "rating": 5,
+      "reviewCount": 18,
+      "createdAt": "2026-12-30T18:59:42.099Z",
+      "updatedAt": "2026-12-30T18:59:42.099Z"
+    },
+    {
+      "id": "bk-ron-obedient-tortoise",
+      "title": "Ron the Obedient Tortoise",
+      "subtitle": "A Heartwarming Story About Listening, Patience, and Kindness",
+      "author": "Wandyaka Ronald",
+      "isOwnPublication": true,
+      "category": "Children's Books",
+      "description": "Ron the tortoise wakes up every morning with a happy heart and a ready mind. Reminded by his mother to always listen when someone teaches him, Ron walks through the forest and meets wise old Bowi, who shows him how to find water, stay calm, and help others. Along the way, Ron gently guides a lost baby chameleon home, waits patiently for fruit instead of rushing, and shares with a hungry squirrel. A gentle, beautifully illustrated 12-page children's storybook celebrating obedience, kindness, patience, and peace.",
+      "summary": "Follow Ron, a cheerful little tortoise who learns from his mama and wise old Bowi how listening, patience, and sharing bring peace and joy.",
+      "previewExcerpt": "Ron the tortoise woke up early every morning. He loved starting his day with a happy heart and a ready mind.\n\n“Ron, always listen when someone teaches you,” his mother reminded him. And Ron always nodded, “Yes, Mama.”\n\nAs Ron walked through the forest, he always listened carefully. He knew that being obedient kept him safe.\n\nOne day, Ron met old Bowi. “Hello, young one,” Bowi said. “Always follow good instructions, and you’ll grow wise.”",
+      "priceUgx": 20000,
+      "compareAtPriceUgx": 28000,
+      "format": "Digital PDF",
+      "hardCopyEnabled": false,
+      "pages": 12,
+      "language": "English",
+      "publishedYear": 2025,
+      "coverUrl": "/api/covers/cover-ron-obedient-tortoise.jpg",
+      "featured": true,
+      "bestseller": false,
+      "newArrival": true,
+      "hasPdf": true,
+      "pdfSizeBytes": 4620944,
+      "downloadCount": 0,
+      "rating": 5,
+      "reviewCount": 9,
+      "createdAt": "2026-12-30T18:59:42.099Z",
+      "updatedAt": "2026-12-30T18:59:42.099Z"
     }
   ],
   "categories": [
@@ -73,7 +133,7 @@
       "id": "cp-wisdom15",
       "code": "WISDOM15",
       "title": "Reader Launch Offer",
-      "description": "Save 15% on orders above UGX 35,000 when you buy both digital editions together.",
+      "description": "Save 15% on orders above UGX 35,000 across digital and printed editions.",
       "discountType": "percent",
       "discountValue": 15,
       "minOrderUgx": 35000,
@@ -199,7 +259,7 @@
     "instagramUrl": "",
     "primaryColor": "#0B1F3A",
     "accentColor": "#C6973F",
-    "heroVideoUrl": "/api/media/hero/hero-1798559893393.mp4",
-    "heroVideoFit": "auto"
+    "heroVideoUrl": "/api/media/hero/hero-1798666484289.mp4",
+    "heroVideoFit": "contain"
   }
 }

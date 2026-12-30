@@ -87,6 +87,15 @@ function toBookDoc(book: Book) {
     downloadCount: Math.max(0, Math.round(Number(book.downloadCount) || 0)),
     rating: Math.min(5, Math.max(0, Number(book.rating) || 0)),
     reviewCount: Math.max(0, Math.round(Number(book.reviewCount) || 0)),
+    hardCopyEnabled: Boolean(book.hardCopyEnabled),
+    hardCopyPriceUgx:
+      typeof book.hardCopyPriceUgx === 'number' && Number.isFinite(book.hardCopyPriceUgx)
+        ? Math.min(100_000_000, Math.max(0, Math.round(book.hardCopyPriceUgx)))
+        : null,
+    hardCopyStock:
+      typeof book.hardCopyStock === 'number' && Number.isFinite(book.hardCopyStock)
+        ? Math.min(1_000_000, Math.max(0, Math.round(book.hardCopyStock)))
+        : null,
     updatedAt: serverTimestamp(),
   };
 }
@@ -169,6 +178,7 @@ function toSettingsDoc(s: StoreSettings) {
     linkExpiryHours: Math.min(8760, Math.max(1, Math.round(Number(s.linkExpiryHours) || 72))),
     maxDownloadsPerPurchase: Math.min(50, Math.max(1, Math.round(Number(s.maxDownloadsPerPurchase) || 5))),
     fallbackUgxPerUsd: Math.min(15000, Math.max(1000, Math.round(Number(s.fallbackUgxPerUsd) || 3700))),
+    hardCopyDeliveryFeeUgx: Math.min(5_000_000, Math.max(0, Math.round(Number(s.hardCopyDeliveryFeeUgx) || 0))),
     updatedAt: serverTimestamp(),
   };
 }

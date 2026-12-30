@@ -17,8 +17,7 @@ const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(
   app,
   {
-    experimentalForceLongPolling: true,
-    experimentalLongPollingOptions: { timeoutSeconds: 30 },
+    experimentalAutoDetectLongPolling: true,
     ignoreUndefinedProperties: true,
   },
   firebaseConfig.firestoreDatabaseId
@@ -121,12 +120,35 @@ export function handleFirestoreError(
 let connectionTested = false;
 export async function testConnection(): Promise<void> {
   if (connectionTested) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const probeUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          firebaseConfig.projectId
+        )}/databases/${encodeURIComponent(
+          firebaseConfig.firestoreDatabaseId
+        )}/documents/settings/store`;
+        const res = await fetch(probeUrl, { method: 'GET', signal: controller.signal });
+        if (res.status === 200) {
+          // Database exists and configuration is valid; streaming channel was temporarily delayed.
+          return;
+        }
+        const bodyText = await res.text().catch(() => '');
+        if (res.status === 404 && !bodyText.toLowerCase().includes('database')) {
+          return;
+        }
+        console.error('Please check your Firebase configuration.');
+      } catch {
+        // Network unreachable or blocked in the browser environment; skip misleading config error.
+      } finally {
+        clearTimeout(timer);
+      }
     }
   }
 }

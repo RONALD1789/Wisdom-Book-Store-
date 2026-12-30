@@ -5,7 +5,7 @@ import { AccountPage } from './components/AccountPage.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { BookDetailModal } from './components/BookDetailModal.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
-import { CatalogPage } from './components/CatalogPage.tsx';
+import { CatalogPage, type CatalogSort, type FormatFilter } from './components/CatalogPage.tsx';
 import { CheckoutModal } from './components/CheckoutModal.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Footer } from './components/Footer.tsx';
@@ -18,6 +18,7 @@ import {
   savePreferredCurrency,
 } from './lib/currency.ts';
 import { auth, testConnection } from './lib/firebase.ts';
+import { getCartItemEdition, getEditionLabel } from './lib/edition.ts';
 import {
   BOOK_CATEGORIES,
   type Book,
@@ -27,6 +28,7 @@ import {
   type CurrencyCode,
   type ExchangeRateState,
   type Order,
+  type OrderEdition,
   type PaymentConfigStatus,
   type SiteContent,
   type StoreSettings,
@@ -134,7 +136,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<BookCategory | 'All'>('All');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'original' | 'curated'>('all');
-  const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price_asc' | 'price_desc'>('featured');
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
+  const [sortBy, setSortBy] = useState<CatalogSort>('featured');
 
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -239,38 +242,71 @@ export default function App() {
     savePreferredCurrency(code);
   };
 
-  const handleAddToCart = (book: Book) => {
+  const handleAddToCart = (book: Book, edition: OrderEdition = 'digital', qty = 1) => {
+    const safeAdd = Math.max(1, Math.min(20, Math.floor(qty)));
     setCart((prev) => {
-      const existing = prev.find((it) => it.book.id === book.id);
+      const existing = prev.find(
+        (it) => it.book.id === book.id && getCartItemEdition(it) === edition
+      );
+      const maxStock =
+        edition === 'hard_copy' &&
+        typeof book.hardCopyStock === 'number' &&
+        Number.isFinite(book.hardCopyStock)
+          ? Math.min(20, Math.max(0, book.hardCopyStock))
+          : 20;
+      if (maxStock <= 0) return prev;
       if (existing) {
         return prev.map((it) =>
-          it.book.id === book.id ? { ...it, quantity: Math.min(20, it.quantity + 1) } : it
+          it.book.id === book.id && getCartItemEdition(it) === edition
+            ? { ...it, quantity: Math.min(maxStock, it.quantity + safeAdd) }
+            : it
         );
       }
-      return [...prev, { book, quantity: 1 }];
+      return [...prev, { book, quantity: Math.min(maxStock, safeAdd), edition }];
     });
-    showToast(`Added "${book.title}" to your bag`);
+    const label = safeAdd > 1 ? `${safeAdd}× "${book.title}"` : `"${book.title}"`;
+    showToast(`Added ${label} (${getEditionLabel(edition)}) to your bag`);
   };
 
-  const handleBuyNow = (book: Book) => {
-    setCart([{ book, quantity: 1 }]);
+  const handleBuyNow = (book: Book, edition: OrderEdition = 'digital', qty = 1) => {
+    const maxStock =
+      edition === 'hard_copy' &&
+      typeof book.hardCopyStock === 'number' &&
+      Number.isFinite(book.hardCopyStock)
+        ? Math.min(20, Math.max(1, book.hardCopyStock))
+        : 20;
+    const safeQty = Math.max(1, Math.min(maxStock, Math.floor(qty)));
+    setCart([{ book, quantity: safeQty, edition }]);
     setSelectedBook(null);
     setVerifiedCallbackOrder(null);
     setCheckoutOpen(true);
   };
 
-  const handleUpdateQty = (bookId: string, qty: number) => {
+  const handleUpdateQty = (bookId: string, qty: number, edition: OrderEdition = 'digital') => {
     if (qty <= 0) {
-      setCart((prev) => prev.filter((it) => it.book.id !== bookId));
+      setCart((prev) =>
+        prev.filter((it) => !(it.book.id === bookId && getCartItemEdition(it) === edition))
+      );
       return;
     }
     setCart((prev) =>
-      prev.map((it) => (it.book.id === bookId ? { ...it, quantity: Math.min(20, qty) } : it))
+      prev.map((it) => {
+        if (it.book.id !== bookId || getCartItemEdition(it) !== edition) return it;
+        const maxStock =
+          edition === 'hard_copy' &&
+          typeof it.book.hardCopyStock === 'number' &&
+          Number.isFinite(it.book.hardCopyStock)
+            ? Math.min(20, Math.max(1, it.book.hardCopyStock))
+            : 20;
+        return { ...it, quantity: Math.min(maxStock, qty) };
+      })
     );
   };
 
-  const handleRemoveFromCart = (bookId: string) => {
-    setCart((prev) => prev.filter((it) => it.book.id !== bookId));
+  const handleRemoveFromCart = (bookId: string, edition: OrderEdition = 'digital') => {
+    setCart((prev) =>
+      prev.filter((it) => !(it.book.id === bookId && getCartItemEdition(it) === edition))
+    );
   };
 
   const handleApplyOfferCode = (code: string) => {
@@ -280,12 +316,22 @@ export default function App() {
   const handleSearchFromHero = (query: string) => {
     setSearchQuery(query);
     setSelectedCategory('All');
+    setFormatFilter('all');
     setPage('catalog');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectCategory = (cat: BookCategory) => {
     setSelectedCategory(cat);
+    setFormatFilter('all');
+    setPage('catalog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBrowseFormat = (fmt: FormatFilter) => {
+    setFormatFilter(fmt);
+    setSelectedCategory('All');
+    setSearchQuery('');
     setPage('catalog');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -334,6 +380,7 @@ export default function App() {
           onNavigate={setPage}
           cartCount={cartCount}
           onOpenCart={() => setCartOpen(true)}
+          onSearchSubmit={handleSearchFromHero}
           storeName={settings.storeName}
           accentColor={siteContent.accentColor}
           logoUrl={siteContent.logoUrl}
@@ -368,6 +415,7 @@ export default function App() {
               onCurrencyChange={handleCurrencyChange}
               onSearchSubmit={handleSearchFromHero}
               onSelectCategory={handleSelectCategory}
+              onBrowseFormat={handleBrowseFormat}
               onSelectBook={setSelectedBook}
               onAddToCart={handleAddToCart}
               onNavigate={setPage}
@@ -381,12 +429,14 @@ export default function App() {
               searchQuery={searchQuery}
               selectedCategory={selectedCategory}
               sourceFilter={sourceFilter}
+              formatFilter={formatFilter}
               sortBy={sortBy}
               currency={currency}
               exchangeRate={exchangeRate}
               onSearchChange={setSearchQuery}
               onCategoryChange={setSelectedCategory}
               onSourceChange={setSourceFilter}
+              onFormatChange={setFormatFilter}
               onSortChange={setSortBy}
               onCurrencyChange={handleCurrencyChange}
               onSelectBook={setSelectedBook}
@@ -428,10 +478,15 @@ export default function App() {
 
         <BookDetailModal
           book={selectedBook}
+          allBooks={books}
           currency={currency}
           ugxPerUsd={exchangeRate.ugxPerUsd}
           linkExpiryHours={settings.linkExpiryHours}
+          hardCopyDeliveryFeeUgx={settings.hardCopyDeliveryFeeUgx || 0}
           onClose={() => setSelectedBook(null)}
+          onSelectBook={(next) => setSelectedBook(next)}
+          onCategoryClick={handleSelectCategory}
+          onAuthorClick={(author) => handleSearchFromHero(author)}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
         />
@@ -441,6 +496,7 @@ export default function App() {
           items={cart}
           currency={currency}
           ugxPerUsd={exchangeRate.ugxPerUsd}
+          hardCopyDeliveryFeeUgx={settings.hardCopyDeliveryFeeUgx || 0}
           appliedCoupon={appliedCoupon}
           onApplyCoupon={setAppliedCoupon}
           onClose={() => setCartOpen(false)}
@@ -458,6 +514,7 @@ export default function App() {
           items={cart}
           currency={currency}
           ugxPerUsd={exchangeRate.ugxPerUsd}
+          hardCopyDeliveryFeeUgx={settings.hardCopyDeliveryFeeUgx || 0}
           appliedCoupon={appliedCoupon}
           userName={user?.displayName}
           userEmail={user?.email}

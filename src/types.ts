@@ -16,6 +16,8 @@ export const BOOK_CATEGORIES: string[] = [
 
 export type BookFormat = 'Digital PDF' | 'Print & PDF';
 
+export type OrderEdition = 'digital' | 'hard_copy';
+
 export interface Book {
   id: string;
   title: string;
@@ -48,6 +50,9 @@ export interface Book {
   downloadCount: number;
   rating: number;
   reviewCount: number;
+  hardCopyEnabled?: boolean;
+  hardCopyPriceUgx?: number | null;
+  hardCopyStock?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -55,6 +60,7 @@ export interface Book {
 export interface CartItem {
   book: Book;
   quantity: number;
+  edition?: OrderEdition;
 }
 
 export interface Coupon {
@@ -89,6 +95,7 @@ export interface OrderItem {
   unitPriceUgx: number;
   lineTotalUgx: number;
   hasPdf: boolean;
+  edition?: OrderEdition;
   coverUrl?: string;
 }
 
@@ -121,6 +128,13 @@ export interface Order {
   status: 'pending' | 'paid' | 'failed' | 'refunded';
   emailStatus: 'sent' | 'queued_no_smtp' | 'failed' | 'pending';
   isTestOrder?: boolean;
+  hasHardCopy?: boolean;
+  deliveryMethod?: 'delivery' | 'pickup';
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryNotes?: string;
+  deliveryFeeUgx?: number;
+  fulfillmentStatus?: 'not_required' | 'pending' | 'ready_for_pickup' | 'shipped' | 'delivered';
   items: OrderItem[];
   downloadLinks?: DownloadLinkInfo[];
   createdAt: string;
@@ -158,6 +172,7 @@ export interface StoreSettings {
   linkExpiryHours: number;
   maxDownloadsPerPurchase: number;
   fallbackUgxPerUsd: number;
+  hardCopyDeliveryFeeUgx?: number;
 }
 
 export interface ExchangeRateState {

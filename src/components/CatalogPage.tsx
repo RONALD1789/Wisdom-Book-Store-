@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { hasHardCopyOption, isHardCopyInStock } from '../lib/edition.ts';
 import {
   type Book,
   type BookCategory,
@@ -8,6 +9,9 @@ import {
 } from '../types.ts';
 import { BookCard } from './BookCard.tsx';
 
+export type FormatFilter = 'all' | 'hard_copy' | 'digital_only';
+export type CatalogSort = 'featured' | 'newest' | 'price_asc' | 'price_desc' | 'top_rated';
+
 interface CatalogPageProps {
   books: Book[];
   categories: string[];
@@ -15,13 +19,15 @@ interface CatalogPageProps {
   searchQuery: string;
   selectedCategory: BookCategory | 'All';
   sourceFilter: 'all' | 'original' | 'curated';
-  sortBy: 'featured' | 'newest' | 'price_asc' | 'price_desc';
+  formatFilter: FormatFilter;
+  sortBy: CatalogSort;
   currency: CurrencyCode;
   exchangeRate: ExchangeRateState;
   onSearchChange: (q: string) => void;
   onCategoryChange: (cat: BookCategory | 'All') => void;
   onSourceChange: (s: 'all' | 'original' | 'curated') => void;
-  onSortChange: (sort: 'featured' | 'newest' | 'price_asc' | 'price_desc') => void;
+  onFormatChange: (f: FormatFilter) => void;
+  onSortChange: (sort: CatalogSort) => void;
   onCurrencyChange: (code: CurrencyCode) => void;
   onSelectBook: (book: Book) => void;
   onAddToCart: (book: Book) => void;
@@ -34,12 +40,14 @@ export function CatalogPage({
   searchQuery,
   selectedCategory,
   sourceFilter,
+  formatFilter,
   sortBy,
   currency,
   exchangeRate,
   onSearchChange,
   onCategoryChange,
   onSourceChange,
+  onFormatChange,
   onSortChange,
   onCurrencyChange,
   onSelectBook,
@@ -47,11 +55,18 @@ export function CatalogPage({
 }: CatalogPageProps) {
   const q = searchQuery.trim().toLowerCase();
 
+  const hardCopyCount = books.filter(
+    (b) => hasHardCopyOption(b) && isHardCopyInStock(b, 1)
+  ).length;
+  const digitalOnlyCount = books.filter((b) => !hasHardCopyOption(b)).length;
+
   const filtered = books
     .filter((b) => {
       if (selectedCategory !== 'All' && b.category !== selectedCategory) return false;
       if (sourceFilter === 'original' && !b.isOwnPublication) return false;
       if (sourceFilter === 'curated' && b.isOwnPublication) return false;
+      if (formatFilter === 'hard_copy' && !hasHardCopyOption(b)) return false;
+      if (formatFilter === 'digital_only' && hasHardCopyOption(b)) return false;
       if (q) {
         const hay = `${b.title} ${b.subtitle || ''} ${b.author} ${b.category} ${b.description}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -62,10 +77,16 @@ export function CatalogPage({
       if (sortBy === 'price_asc') return a.priceUgx - b.priceUgx;
       if (sortBy === 'price_desc') return b.priceUgx - a.priceUgx;
       if (sortBy === 'newest') return b.createdAt.localeCompare(a.createdAt);
+      if (sortBy === 'top_rated') return b.rating - a.rating || b.reviewCount - a.reviewCount;
       return Number(b.featured) - Number(a.featured) || b.downloadCount - a.downloadCount;
     });
 
-  const isCompactGrid = filtered.length <= 2;
+  const gridClasses =
+    filtered.length <= 2
+      ? 'sm:grid-cols-2 max-w-4xl mx-auto gap-8 lg:gap-10'
+      : filtered.length === 3
+        ? 'sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8'
+        : 'sm:grid-cols-2 lg:grid-cols-4 gap-6';
 
   return (
     <div className="bg-[#F7F8FA] min-h-[70vh]">
@@ -82,7 +103,7 @@ export function CatalogPage({
             </h1>
             <p className="mt-3 text-sm text-[#526074] tabular-nums">
               Showing {filtered.length} of {books.length}{' '}
-              {books.length === 1 ? 'edition' : 'editions'} · Live rate 1 USD ≈ UGX{' '}
+              {books.length === 1 ? 'edition' : 'editions'} · {hardCopyCount} hard copy in stock · 1 USD ≈ UGX{' '}
               {exchangeRate.ugxPerUsd.toLocaleString()}
             </p>
           </div>
@@ -117,7 +138,7 @@ export function CatalogPage({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Filter by title, author, topic, or keyword..."
+              placeholder="Search by title, author, topic, or keyword..."
               className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-10 pr-9 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A] transition-colors"
             />
             {searchQuery && (
@@ -145,17 +166,61 @@ export function CatalogPage({
 
             <select
               value={sortBy}
-              onChange={(e) =>
-                onSortChange(e.target.value as 'featured' | 'newest' | 'price_asc' | 'price_desc')
-              }
+              onChange={(e) => onSortChange(e.target.value as CatalogSort)}
               className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A] transition-colors"
             >
               <option value="featured">Sort: Featured</option>
+              <option value="top_rated">Sort: Top Rated</option>
               <option value="newest">Sort: Newest</option>
               <option value="price_asc">Price: Low to High</option>
               <option value="price_desc">Price: High to Low</option>
             </select>
           </div>
+        </div>
+
+        {/* Interactive Format / Hard Copy Availability Segmented Filter */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-md bg-[#EBEEF3] p-1"
+            role="group"
+            aria-label="Filter by format and hard copy availability"
+          >
+            {(
+              [
+                { id: 'all', label: `All Formats (${books.length})` },
+                { id: 'hard_copy', label: `Hard Copy Available (${hardCopyCount})` },
+                { id: 'digital_only', label: `Digital PDF Only (${digitalOnlyCount})` },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onFormatChange(opt.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-[5px] whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                  formatFilter === opt.id
+                    ? 'bg-white text-[#0B1F3A] font-semibold shadow-xs'
+                    : 'text-[#526074] hover:text-[#0B1F3A]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {(searchQuery || selectedCategory !== 'All' || sourceFilter !== 'all' || formatFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                onSearchChange('');
+                onCategoryChange('All');
+                onSourceChange('all');
+                onFormatChange('all');
+              }}
+              className="text-xs font-semibold text-[#9E7426] hover:text-[#0B1F3A] underline underline-offset-4 cursor-pointer"
+            >
+              Clear all filters
+            </button>
+          )}
         </div>
 
         {/* Minimal Underline Category Tabs */}
@@ -193,10 +258,16 @@ export function CatalogPage({
 
         {/* Book Grid */}
         {filtered.length === 0 ? (
-          <div className="mt-16 rounded-sm border border-[#E6E9EF] bg-white py-20 text-center px-6">
-            <p className="font-serif text-3xl text-[#0B1F3A]">No editions matched your filters</p>
+          <div className="mt-14 rounded-sm border border-[#E6E9EF] bg-white py-20 text-center px-6">
+            <p className="font-serif text-3xl text-[#0B1F3A]">
+              {formatFilter === 'hard_copy' && books.length > 0 && hardCopyCount === 0
+                ? 'No printed hard copies in stock yet'
+                : 'No editions matched your filters'}
+            </p>
             <p className="mt-2.5 text-sm text-[#64748B] max-w-md mx-auto">
-              Try clearing your search query or choosing a different department above.
+              {formatFilter === 'hard_copy' && books.length > 0 && hardCopyCount === 0
+                ? 'All current titles are available for instant Digital PDF download while print editions are being prepared.'
+                : 'Try clearing your search query or choosing a different department above.'}
             </p>
             <button
               type="button"
@@ -204,20 +275,15 @@ export function CatalogPage({
                 onSearchChange('');
                 onCategoryChange('All');
                 onSourceChange('all');
+                onFormatChange('all');
               }}
               className="mt-7 rounded-sm bg-[#0B1F3A] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] transition-colors cursor-pointer"
             >
-              Reset Filters
+              View All Editions
             </button>
           </div>
         ) : (
-          <div
-            className={`mt-12 grid grid-cols-1 gap-8 lg:gap-10 ${
-              isCompactGrid
-                ? 'sm:grid-cols-2 max-w-4xl mx-auto'
-                : 'sm:grid-cols-2 lg:grid-cols-3'
-            }`}
-          >
+          <div className={`mt-10 grid grid-cols-1 ${gridClasses}`}>
             {filtered.map((book) => (
               <BookCard
                 key={book.id}

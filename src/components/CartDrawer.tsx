@@ -2,7 +2,13 @@ import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
 import { formatMoney } from '../lib/currency.ts';
-import type { CartItem, CurrencyCode } from '../types.ts';
+import {
+  getCartItemEdition,
+  getCartItemKey,
+  getEditionLabel,
+  getEditionUnitPriceUgx,
+} from '../lib/edition.ts';
+import type { CartItem, CurrencyCode, OrderEdition } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 
 interface CartDrawerProps {
@@ -10,11 +16,12 @@ interface CartDrawerProps {
   items: CartItem[];
   currency: CurrencyCode;
   ugxPerUsd: number;
+  hardCopyDeliveryFeeUgx?: number;
   appliedCoupon: { code: string; discountUgx: number; message: string } | null;
   onApplyCoupon: (coupon: { code: string; discountUgx: number; message: string } | null) => void;
   onClose: () => void;
-  onUpdateQty: (bookId: string, qty: number) => void;
-  onRemove: (bookId: string) => void;
+  onUpdateQty: (bookId: string, qty: number, edition: OrderEdition) => void;
+  onRemove: (bookId: string, edition: OrderEdition) => void;
   onCheckout: () => void;
 }
 
@@ -23,6 +30,7 @@ export function CartDrawer({
   items,
   currency,
   ugxPerUsd,
+  hardCopyDeliveryFeeUgx = 0,
   appliedCoupon,
   onApplyCoupon,
   onClose,
@@ -36,7 +44,11 @@ export function CartDrawer({
 
   if (!open) return null;
 
-  const subtotalUgx = items.reduce((sum, it) => sum + it.book.priceUgx * it.quantity, 0);
+  const subtotalUgx = items.reduce((sum, it) => {
+    const ed = getCartItemEdition(it);
+    return sum + getEditionUnitPriceUgx(it.book, ed) * it.quantity;
+  }, 0);
+  const hasHardCopy = items.some((it) => getCartItemEdition(it) === 'hard_copy');
   const discountUgx = appliedCoupon ? Math.min(subtotalUgx - 1000, appliedCoupon.discountUgx) : 0;
   const totalUgx = Math.max(0, subtotalUgx - Math.max(0, discountUgx));
   const itemCount = items.reduce((sum, it) => sum + it.quantity, 0);
@@ -59,7 +71,11 @@ export function CartDrawer({
         method: 'POST',
         body: JSON.stringify({
           code,
-          items: items.map((it) => ({ bookId: it.book.id, quantity: it.quantity })),
+          items: items.map((it) => ({
+            bookId: it.book.id,
+            quantity: it.quantity,
+            edition: getCartItemEdition(it),
+          })),
         }),
       });
       if (!res.valid) {
@@ -116,7 +132,7 @@ export function CartDrawer({
                 Your bag is empty
               </p>
               <p className="mt-2 text-sm text-[#64748B] max-w-xs leading-relaxed">
-                Explore our original publications and digital editions delivered immediately after checkout.
+                Explore our original publications available in Digital PDF and printed Hard Copy editions.
               </p>
               <button
                 type="button"
@@ -128,59 +144,75 @@ export function CartDrawer({
             </div>
           ) : (
             <div className="divide-y divide-[#F0F2F5]">
-              {items.map((item) => (
-                <div key={item.book.id} className="flex gap-4 py-5 first:pt-0">
-                  <div className="h-24 w-[76px] shrink-0 bg-[#F1F2F4] bg-archival-grid p-1.5 flex items-center justify-center">
-                    <div className="h-full w-full overflow-hidden shadow-md">
-                      <BookCover book={item.book} className="h-full w-full" />
+              {items.map((item) => {
+                const edition = getCartItemEdition(item);
+                const unitPriceUgx = getEditionUnitPriceUgx(item.book, edition);
+                const key = getCartItemKey(item.book.id, edition);
+                const maxStock =
+                  edition === 'hard_copy' &&
+                  typeof item.book.hardCopyStock === 'number' &&
+                  Number.isFinite(item.book.hardCopyStock)
+                    ? Math.min(20, Math.max(1, item.book.hardCopyStock))
+                    : 20;
+
+                return (
+                  <div key={key} className="flex gap-4 py-5 first:pt-0">
+                    <div className="h-24 w-[76px] shrink-0 bg-[#F1F2F4] bg-archival-grid p-1.5 flex items-center justify-center">
+                      <div className="h-full w-full overflow-hidden shadow-md">
+                        <BookCover book={item.book} className="h-full w-full" />
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-1 flex-col min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-serif text-[17px] font-semibold text-[#0B1F3A] leading-snug line-clamp-2">
-                        {item.book.title}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => onRemove(item.book.id)}
-                        className="text-[#94A3B8] hover:text-red-600 transition-colors cursor-pointer shrink-0 p-1"
-                        aria-label={`Remove ${item.book.title}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <p className="mt-0.5 text-xs text-[#64748B] truncate">
-                      {item.book.author} · {item.book.format}
-                    </p>
-                    <div className="mt-auto pt-3 flex items-center justify-between">
-                      <div className="inline-flex items-center border border-[#DCE1E8] rounded-sm bg-white">
+                    <div className="flex flex-1 flex-col min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-serif text-[17px] font-semibold text-[#0B1F3A] leading-snug line-clamp-2">
+                          {item.book.title}
+                        </h3>
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(item.book.id, item.quantity - 1)}
-                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-                          aria-label="Decrease quantity"
+                          onClick={() => onRemove(item.book.id, edition)}
+                          className="text-[#94A3B8] hover:text-red-600 transition-colors cursor-pointer shrink-0 p-1"
+                          aria-label={`Remove ${item.book.title}`}
                         >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums text-[#0B1F3A]">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(item.book.id, item.quantity + 1)}
-                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-[#0B1F3A] tabular-nums">
-                        {formatMoney(item.book.priceUgx * item.quantity, currency, ugxPerUsd)}
-                      </span>
+                      <p className="mt-0.5 text-xs text-[#64748B] truncate">
+                        {item.book.author} ·{' '}
+                        <span className={edition === 'hard_copy' ? 'font-medium text-[#9E7426]' : ''}>
+                          {getEditionLabel(edition)}
+                        </span>
+                      </p>
+                      <div className="mt-auto pt-3 flex items-center justify-between">
+                        <div className="inline-flex items-center border border-[#DCE1E8] rounded-sm bg-white">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQty(item.book.id, item.quantity - 1, edition)}
+                            className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums text-[#0B1F3A]">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={item.quantity >= maxStock}
+                            onClick={() => onUpdateQty(item.book.id, item.quantity + 1, edition)}
+                            className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] disabled:opacity-40 transition-colors cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <span className="font-mono text-sm font-semibold text-[#0B1F3A] tabular-nums">
+                          {formatMoney(unitPriceUgx * item.quantity, currency, ugxPerUsd)}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -243,8 +275,18 @@ export function CartDrawer({
                   </span>
                 </div>
               )}
+              {hasHardCopy && (
+                <div className="flex justify-between text-xs text-[#64748B]">
+                  <span>Hard copy delivery</span>
+                  <span className="tabular-nums">
+                    {hardCopyDeliveryFeeUgx > 0
+                      ? `${formatMoney(hardCopyDeliveryFeeUgx, currency, ugxPerUsd)} (or free pickup)`
+                      : 'Free pickup / arranged at checkout'}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between pt-3 border-t border-[#DCE1E8] text-base font-semibold text-[#0B1F3A]">
-                <span>Total</span>
+                <span>Estimated Total</span>
                 <span className="font-mono font-bold tabular-nums">
                   {formatMoney(totalUgx, currency, ugxPerUsd)}
                 </span>
@@ -259,7 +301,7 @@ export function CartDrawer({
               Proceed to Secure Checkout
             </button>
             <p className="text-center text-[11px] text-[#64748B] tracking-[0.01em]">
-              MTN MoMo · Airtel Money · Visa · Mastercard · Instant PDF Delivery
+              MTN MoMo · Airtel Money · Visa · Mastercard
             </p>
           </div>
         )}

@@ -54,7 +54,8 @@ service cloud.firestore {
           'description', 'summary', 'previewExcerpt', 'priceUgx', 'compareAtPriceUgx',
           'format', 'pages', 'language', 'isbn', 'publishedYear', 'coverUrl',
           'featured', 'bestseller', 'newArrival', 'hasPdf', 'downloadCount',
-          'rating', 'reviewCount', 'updatedAt'
+          'rating', 'reviewCount', 'hardCopyEnabled', 'hardCopyPriceUgx',
+          'hardCopyStock', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.title is string && data.title.size() > 0 && data.title.size() <= 180
@@ -80,6 +81,9 @@ service cloud.firestore {
         && (!('downloadCount' in data) || (data.downloadCount is number && data.downloadCount >= 0))
         && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
         && (!('reviewCount' in data) || (data.reviewCount is number && data.reviewCount >= 0))
+        && (!('hardCopyEnabled' in data) || data.hardCopyEnabled is bool)
+        && (!('hardCopyPriceUgx' in data) || data.hardCopyPriceUgx == null || (data.hardCopyPriceUgx is number && data.hardCopyPriceUgx >= 0 && data.hardCopyPriceUgx <= 100000000))
+        && (!('hardCopyStock' in data) || data.hardCopyStock == null || (data.hardCopyStock is number && data.hardCopyStock >= 0 && data.hardCopyStock <= 1000000))
         && data.updatedAt == request.time;
     }
 
@@ -171,7 +175,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'storeName', 'mtnPhone', 'airtelPhone', 'supportEmail',
           'location', 'linkExpiryHours', 'maxDownloadsPerPurchase',
-          'fallbackUgxPerUsd', 'updatedAt'
+          'fallbackUgxPerUsd', 'hardCopyDeliveryFeeUgx', 'updatedAt'
         ])
         && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 120
         && data.mtnPhone is string && data.mtnPhone.size() <= 30
@@ -181,6 +185,7 @@ service cloud.firestore {
         && data.linkExpiryHours is number && data.linkExpiryHours >= 1 && data.linkExpiryHours <= 8760
         && data.maxDownloadsPerPurchase is number && data.maxDownloadsPerPurchase >= 1 && data.maxDownloadsPerPurchase <= 50
         && (!('fallbackUgxPerUsd' in data) || (data.fallbackUgxPerUsd is number && data.fallbackUgxPerUsd >= 1000 && data.fallbackUgxPerUsd <= 15000))
+        && (!('hardCopyDeliveryFeeUgx' in data) || (data.hardCopyDeliveryFeeUgx is number && data.hardCopyDeliveryFeeUgx >= 0 && data.hardCopyDeliveryFeeUgx <= 5000000))
         && data.updatedAt == request.time;
     }
 
@@ -211,7 +216,8 @@ service cloud.firestore {
         'description', 'summary', 'previewExcerpt', 'priceUgx', 'compareAtPriceUgx',
         'format', 'pages', 'language', 'isbn', 'publishedYear', 'coverUrl',
         'featured', 'bestseller', 'newArrival', 'hasPdf', 'downloadCount',
-        'rating', 'reviewCount', 'updatedAt'
+        'rating', 'reviewCount', 'hardCopyEnabled', 'hardCopyPriceUgx',
+        'hardCopyStock', 'updatedAt'
       ]) && isAdmin();
       allow delete: if isValidId(bookId) && isAdmin();
     }
@@ -268,7 +274,7 @@ service cloud.firestore {
       allow update: if isValidId(docId) && docId == 'store' && isValidStoreSettings(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly([
         'storeName', 'mtnPhone', 'airtelPhone', 'supportEmail',
         'location', 'linkExpiryHours', 'maxDownloadsPerPurchase',
-        'fallbackUgxPerUsd', 'updatedAt'
+        'fallbackUgxPerUsd', 'hardCopyDeliveryFeeUgx', 'updatedAt'
       ]) && isAdmin();
       allow delete: if isValidId(docId) && docId == 'store' && isAdmin();
     }

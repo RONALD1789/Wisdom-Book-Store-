@@ -53,12 +53,12 @@ function renderMotif(motif: string, color: string) {
 
 export function BookCover({ book, className = '' }: BookCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const [isLandscape, setIsLandscape] = useState(false);
+  const [isNonPortrait, setIsNonPortrait] = useState(false);
 
   if (book.coverUrl && !imgFailed) {
     return (
       <div className={`relative overflow-hidden bg-[#0B1F3A] ${className}`}>
-        {isLandscape && (
+        {isNonPortrait && (
           <img
             src={book.coverUrl}
             alt=""
@@ -74,12 +74,12 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-              setIsLandscape(img.naturalWidth > img.naturalHeight * 1.08);
+              setIsNonPortrait(img.naturalWidth > img.naturalHeight * 0.9);
             }
           }}
           onError={() => setImgFailed(true)}
           className={`relative z-10 h-full w-full transition-transform duration-500 ease-editorial group-hover:scale-[1.03] ${
-            isLandscape ? 'object-contain p-2' : 'object-cover'
+            isNonPortrait ? 'object-contain p-2' : 'object-cover'
           }`}
         />
         {/* Subtle clothbound spine crease & right page edge light */}
