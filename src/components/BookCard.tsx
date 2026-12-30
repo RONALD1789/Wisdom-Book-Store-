@@ -90,10 +90,11 @@ export function BookCard({
 
         {/* Rating row (Amazon-style quick confidence signal) */}
         <div className="mt-2 flex items-center gap-1.5 text-xs">
-          <div className="flex items-center gap-0.5 text-brand-accent" aria-label={`Rated ${book.rating} out of 5`}>
+          <div className="flex items-center gap-0.5 text-brand-accent" role="img" aria-label={`Rated ${book.rating.toFixed(1)} out of 5, ${book.reviewCount} reviews`}>
             {Array.from({ length: 5 }).map((_, i) => (
               <Star
                 key={i}
+                aria-hidden="true"
                 className={`h-3 w-3 ${
                   i < Math.round(book.rating) ? 'fill-current' : 'text-[#DCE1E8]'
                 }`}
@@ -172,6 +173,7 @@ export function BookCard({
             <button
               type="button"
               onClick={() => onAddToCart(book)}
+              aria-label={`Add ${book.title} to shopping bag`}
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand-primary px-3 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
