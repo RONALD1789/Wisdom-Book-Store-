@@ -181,7 +181,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
   };
 
   const renderOrderCard = (order: Order, isGuest: boolean) => (
-    <div key={order.id} className="rounded-md border border-[#E6E9EF] bg-white p-5 sm:p-6 space-y-4">
+    <div key={order.id} className="account-order-card rounded-md border border-[#E6E9EF] bg-white p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F0F2F5] pb-4">
         <div>
           <p className="font-mono text-sm font-semibold text-heading">{order.txRef}</p>
@@ -211,7 +211,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
           return (
             <div
               key={`${item.bookId}-${item.edition || 'digital'}-${idx}`}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm bg-[#F7F8FA] border border-[#E6E9EF] p-3.5"
+              className="account-order-item flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm bg-[#F7F8FA] border border-[#E6E9EF] p-3.5"
             >
               <div>
                 <p className="font-serif text-lg font-semibold text-heading leading-snug">
@@ -283,8 +283,8 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <div className="border-b border-[#E6E9EF] pb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="account-page mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="account-page__header border-b border-[#E6E9EF] pb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-brand-accent-dark tracking-wide">Reader Account</p>
           <h1 className="mt-1 font-serif text-4xl font-semibold text-heading">
@@ -312,7 +312,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
 
       {!user ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="rounded-md border border-[#E6E9EF] bg-white p-8 flex flex-col justify-between">
+          <div className="account-entry-card rounded-md border border-[#E6E9EF] bg-white p-8 flex flex-col justify-between">
             <div>
               <UserCheck className="h-8 w-8 text-brand-accent-dark" />
               <h2 className="mt-4 font-serif text-2xl font-semibold text-heading">
@@ -333,7 +333,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
             </button>
           </div>
 
-          <div className="rounded-md border border-[#E6E9EF] bg-white p-8">
+          <div className="account-entry-card rounded-md border border-[#E6E9EF] bg-white p-8">
             <Search className="h-8 w-8 text-brand-accent-dark" />
             <h2 className="mt-4 font-serif text-2xl font-semibold text-heading">
               Find a Guest Order
@@ -384,7 +384,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
           <div className="lg:col-span-4">
             <form
               onSubmit={handleSaveProfile}
-              className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4"
+              className="account-profile-card rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4"
             >
               <h2 className="font-serif text-2xl font-semibold text-heading">Account Details</h2>
               <div>
