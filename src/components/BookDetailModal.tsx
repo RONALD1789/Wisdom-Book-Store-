@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -60,6 +60,7 @@ export function BookDetailModal({
   const [edition, setEdition] = useState<OrderEdition>('digital');
   const [quantity, setQuantity] = useState(1);
   const [zoomed, setZoomed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setTab('overview');
@@ -70,10 +71,45 @@ export function BookDetailModal({
 
   useEffect(() => {
     if (!book) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const panel = dialogRef.current;
+    const firstControl = panel?.querySelector<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    (firstControl ?? panel)?.focus();
+
+    return () => previouslyFocused?.focus();
+  }, [book?.id]);
+
+  useEffect(() => {
+    if (!book) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (zoomed) setZoomed(false);
         else onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const panel = dialogRef.current;
+      if (!panel) return;
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (controls.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -126,6 +162,8 @@ export function BookDetailModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="book-detail-panel relative w-full max-w-[1260px] bg-white sm:rounded-md shadow-2xl border border-[#DCE1E8] overflow-hidden my-auto flex flex-col max-h-[100dvh] sm:max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
