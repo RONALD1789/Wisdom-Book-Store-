@@ -212,7 +212,7 @@ export function CartDrawer({
                             type="button"
                             onClick={() => onUpdateQty(item.book.id, item.quantity - 1, edition)}
                             className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-                            aria-label="Decrease quantity"
+                            aria-label={`Decrease quantity of ${item.book.title}`}
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -224,7 +224,7 @@ export function CartDrawer({
                             disabled={item.quantity >= maxStock}
                             onClick={() => onUpdateQty(item.book.id, item.quantity + 1, edition)}
                             className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] disabled:opacity-40 transition-colors cursor-pointer"
-                            aria-label="Increase quantity"
+                            aria-label={`Increase quantity of ${item.book.title}`}
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -252,6 +252,10 @@ export function CartDrawer({
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    id="cart-promo-code"
+                    aria-label="Promotional code"
+                    aria-describedby={couponError ? "cart-promo-error" : undefined}
+                    autoComplete="off"
                     placeholder="Promo code (e.g. WISDOM15)"
                     className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 font-mono text-xs text-heading placeholder:font-sans placeholder:text-muted/70 focus:outline-none focus:border-brand-primary transition-colors"
                   />
@@ -265,9 +269,9 @@ export function CartDrawer({
                   {validating ? 'Checking...' : 'Apply'}
                 </button>
               </div>
-              {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
+              {couponError && <p id="cart-promo-error" role="alert" className="mt-1.5 text-xs text-red-600">{couponError}</p>}
               {appliedCoupon && (
-                <div className="mt-2 flex items-center justify-between text-xs text-[#0F766E]">
+                <div role="status" className="mt-2 flex items-center justify-between text-xs text-[#0F766E]">
                   <span>{appliedCoupon.message}</span>
                   <button
                     type="button"
