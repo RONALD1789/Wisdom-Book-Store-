@@ -28,15 +28,23 @@ export function OffersPage({
   onBrowseCatalog,
 }: OffersPageProps) {
   const [copied, setCopied] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const discountedBooks = books.filter(
     (b) => typeof b.compareAtPriceUgx === 'number' && b.compareAtPriceUgx > b.priceUgx
   );
 
-  const handleCopy = (code: string) => {
-    navigator.clipboard?.writeText(code).catch(() => {});
-    setCopied(code);
+  const handleCopy = async (code: string) => {
+    setCopyError(null);
     onApplyOfferCode(code);
-    setTimeout(() => setCopied(null), 2000);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(code);
+      setCopied(code);
+      window.setTimeout(() => setCopied((current) => current === code ? null : current), 2000);
+    } catch {
+      setCopied(null);
+      setCopyError(code);
+    }
   };
 
   return (
@@ -58,7 +66,7 @@ export function OffersPage({
 
         {/* Bookplate Voucher Grid */}
         {offers.length === 0 ? (
-          <div className="rounded-sm border border-[#E6E9EF] bg-white px-6 py-16 text-center">
+          <div role="status" className="rounded-sm border border-[#E6E9EF] bg-white px-6 py-16 text-center">
             <p className="font-serif text-3xl text-heading">No active promotional codes right now</p>
             <p className="mt-2.5 text-sm text-muted">
               Check back soon for seasonal offers on our digital editions.
@@ -110,6 +118,7 @@ export function OffersPage({
 
                   <button
                     type="button"
+                    aria-label={`${copied === offer.code ? 'Copied' : 'Copy'} promotional code ${offer.code}`}
                     onClick={() => handleCopy(offer.code)}
                     className="mt-7 w-full inline-flex items-center justify-center gap-2.5 rounded-sm border border-dashed border-brand-primary/45 bg-[#F7F8FA] px-4 py-3 font-mono text-xs sm:text-sm font-semibold tracking-[0.06em] text-heading hover:border-solid hover:border-brand-primary hover:bg-brand-primary hover:text-on-dark transition-colors cursor-pointer"
                   >
@@ -125,6 +134,11 @@ export function OffersPage({
                       </>
                     )}
                   </button>
+                  {copyError === offer.code && (
+                    <p role="status" className="mt-2 text-center text-xs text-muted">
+                      The offer was selected, but automatic copying is unavailable. You can enter {offer.code} manually in your shopping bag.
+                    </p>
+                  )}
                 </div>
               </article>
             ))}
