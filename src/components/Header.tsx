@@ -72,6 +72,7 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
+                aria-current={active ? 'page' : undefined}
                 className={`group relative py-1 text-[13.5px] font-medium tracking-[0.01em] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:text-heading ${
                   active
                     ? 'text-heading font-semibold'
@@ -103,8 +104,9 @@ export function Header({
                   ? 'border-brand-primary bg-[#F7F8FA] text-heading'
                   : 'border-[#E2E6EC] text-body hover:text-heading hover:bg-[#F7F8FA]'
               }`}
-              aria-label="Search books"
+              aria-label={searchOpen ? 'Close book search' : 'Open book search'}
               aria-expanded={searchOpen}
+              aria-controls="store-header-search"
             >
               {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
             </button>
@@ -114,7 +116,7 @@ export function Header({
             type="button"
             onClick={onOpenCart}
             className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-semibold tracking-[0.01em] text-on-dark whitespace-nowrap shrink-0 transition-all duration-150 hover:bg-brand-primary-hover active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
-            aria-label={`Open shopping bag with ${cartCount} items`}
+            aria-label={`Open shopping bag, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
           >
             <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
             <span className="tabular-nums">Bag ({cartCount})</span>
@@ -127,7 +129,9 @@ export function Header({
               setSearchOpen(false);
             }}
             className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-heading hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-            aria-label="Toggle menu"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            aria-controls="store-mobile-navigation"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -135,7 +139,7 @@ export function Header({
       </div>
 
       {searchOpen && onSearchSubmit && (
-        <div className="border-t border-[#E5E8EE] bg-[#F7F8FA]">
+        <div id="store-header-search" className="border-t border-[#E5E8EE] bg-[#F7F8FA]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -146,7 +150,11 @@ export function Header({
           >
             <div className="relative flex-1">
               <Search className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <label className="sr-only" htmlFor="store-header-search-input">
+                Search books by title, author, or topic
+              </label>
               <input
+                id="store-header-search-input"
                 type="search"
                 autoFocus
                 value={headerQuery}
@@ -167,6 +175,7 @@ export function Header({
 
       {mobileOpen && (
         <nav
+          id="store-mobile-navigation"
           className="md:hidden border-t border-[#E5E8EE] bg-white px-4 py-3 flex flex-col gap-1 shadow-lg"
           aria-label="Mobile navigation"
         >
@@ -177,6 +186,7 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
+                aria-current={active ? 'page' : undefined}
                 className={`w-full text-left px-4 py-3 rounded-md text-sm font-medium transition-colors ${
                   active
                     ? 'bg-brand-accent-soft text-heading font-semibold'
