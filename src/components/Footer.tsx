@@ -36,58 +36,59 @@ export function Footer({
 
   return (
     <footer
-      className="text-white border-t-2"
+      className="relative text-white border-t"
       style={{
         backgroundColor: siteContent.primaryColor || '#0B1F3A',
-        borderTopColor: siteContent.accentColor || '#C6973F',
+        borderTopColor: `${siteContent.accentColor || '#C6973F'}66`,
       }}
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-          <div className="md:col-span-4 space-y-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
+          {/* Publisher Colophon Column */}
+          <div className="md:col-span-4 space-y-5">
             <BrandLogo
               variant="light"
               storeName={settings.storeName}
               accentColor={siteContent.accentColor}
               logoUrl={siteContent.logoUrl}
             />
-            <p className="text-sm leading-relaxed text-[#C2CEE0] max-w-sm">
+            <p className="text-[13.5px] leading-[1.7] text-[#C5D1E2] max-w-sm">
               {siteContent.footerDescription}
             </p>
-            <div className="pt-2 space-y-2 text-sm text-[#D6DEEA]">
+            <div className="pt-1 space-y-2.5 text-[13px] text-[#DCE4F0]">
               <div className="flex items-center gap-2.5">
                 <Phone
-                  className="h-4 w-4 shrink-0"
+                  className="h-3.5 w-3.5 shrink-0"
                   style={{ color: siteContent.accentColor || '#D8AF5E' }}
                 />
                 <span className="tabular-nums">
-                  MTN: {settings.mtnPhone} · Airtel: {settings.airtelPhone}
+                  MTN {settings.mtnPhone} · Airtel {settings.airtelPhone}
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail
-                  className="h-4 w-4 shrink-0"
+                  className="h-3.5 w-3.5 shrink-0"
                   style={{ color: siteContent.accentColor || '#D8AF5E' }}
                 />
                 <span>{settings.supportEmail}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <MapPin
-                  className="h-4 w-4 shrink-0"
+                  className="h-3.5 w-3.5 shrink-0"
                   style={{ color: siteContent.accentColor || '#D8AF5E' }}
                 />
                 <span>{settings.location}</span>
               </div>
             </div>
             {socials.length > 0 && (
-              <div className="pt-2 flex flex-wrap gap-4 text-xs text-[#D8AF5E]">
+              <div className="pt-2 flex flex-wrap gap-5 text-xs font-medium tracking-wide">
                 {socials.map((s) => (
                   <a
                     key={s.label}
                     href={s.href}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="hover:underline"
+                    className="border-b border-white/25 pb-0.5 text-[#E5C98B] hover:border-[#D8AF5E] hover:text-white transition-colors"
                   >
                     {s.label}
                   </a>
@@ -96,14 +97,15 @@ export function Footer({
             )}
           </div>
 
-          <div className="md:col-span-3">
+          {/* Navigation Column */}
+          <div className="md:col-span-3 md:pl-4">
             <h3
-              className="font-serif text-lg font-semibold mb-4"
+              className="font-serif text-xl font-semibold tracking-tight mb-5"
               style={{ color: siteContent.accentColor || '#D8AF5E' }}
             >
-              Navigation
+              Navigate
             </h3>
-            <ul className="space-y-2.5 text-sm text-[#C2CEE0]">
+            <ul className="space-y-3 text-[13.5px] text-[#C5D1E2]">
               {[
                 { id: 'home' as AppPage, label: 'Home' },
                 { id: 'catalog' as AppPage, label: 'Explore Books' },
@@ -118,7 +120,7 @@ export function Footer({
                       onNavigate(link.id);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="hover:text-white transition-colors cursor-pointer"
+                    className="hover:text-white hover:translate-x-0.5 transition-all duration-150 cursor-pointer"
                   >
                     {link.label}
                   </button>
@@ -127,14 +129,15 @@ export function Footer({
             </ul>
           </div>
 
+          {/* Categories Column */}
           <div className="md:col-span-5">
             <h3
-              className="font-serif text-lg font-semibold mb-4"
+              className="font-serif text-xl font-semibold tracking-tight mb-5"
               style={{ color: siteContent.accentColor || '#D8AF5E' }}
             >
-              Book Categories
+              Departments
             </h3>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-[#C2CEE0]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-[13.5px] text-[#C5D1E2]">
               {categories.map((cat) => (
                 <button
                   key={cat}
@@ -143,7 +146,7 @@ export function Footer({
                     onSelectCategory(cat);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="text-left hover:text-white transition-colors cursor-pointer truncate"
+                  className="text-left hover:text-white transition-colors duration-150 cursor-pointer truncate"
                 >
                   {cat}
                 </button>
@@ -152,11 +155,11 @@ export function Footer({
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9FB0C9]">
+        <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9FB0C9]">
           <p>
             © {new Date().getFullYear()} {settings.storeName}. {siteContent.footerCopyright}
           </p>
-          <p>{siteContent.footerPaymentLine}</p>
+          <p className="text-center sm:text-right">{siteContent.footerPaymentLine}</p>
         </div>
       </div>
     </footer>

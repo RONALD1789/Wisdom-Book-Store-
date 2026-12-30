@@ -25,43 +25,50 @@ export function BookCard({
     : 0;
 
   return (
-    <article className="group flex flex-col bg-white border border-[#E6E9EF] rounded-md overflow-hidden transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md">
+    <article className="group flex flex-col bg-white border border-[#E6E9EF] rounded-md overflow-hidden transition-all duration-200 ease-editorial hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_rgba(11,31,58,0.14)]">
+      {/* Gallery mat framing the physical edition */}
       <button
         type="button"
         onClick={() => onSelect(book)}
-        className="relative block w-full aspect-[3/4] overflow-hidden cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6973F]"
+        className="relative flex w-full aspect-[4/5] items-center justify-center bg-[#F1F2F4] bg-archival-grid p-6 sm:p-7 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6973F]"
         aria-label={`View details for ${book.title}`}
       >
-        <BookCover book={book} className="h-full w-full" />
+        <div className="h-full w-auto max-w-[82%] aspect-[3/4] rounded-[2px] overflow-hidden book-edition-shadow transition-transform duration-300 ease-editorial group-hover:-translate-y-1">
+          <BookCover book={book} className="h-full w-full" />
+        </div>
       </button>
 
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] truncate">
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.02em] text-[#64748B] truncate">
           <span className="truncate">{book.category}</span>
-          {hasDiscount && (
+          {hasDiscount ? (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#9E7426] shrink-0">Save {discountPct}%</span>
+              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+              <span className="text-[#9E7426] font-semibold shrink-0">Save {discountPct}%</span>
             </>
-          )}
+          ) : book.isOwnPublication ? (
+            <>
+              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+              <span className="text-[#9E7426] shrink-0">Original</span>
+            </>
+          ) : null}
         </div>
 
         <button
           type="button"
           onClick={() => onSelect(book)}
-          className="mt-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:underline"
+          className="mt-2 text-left cursor-pointer focus-visible:outline-none focus-visible:underline"
         >
-          <h3 className="font-serif text-[20px] font-semibold leading-snug text-[#0B1F3A] line-clamp-2 group-hover:text-[#1E3E6B] transition-colors">
+          <h3 className="font-serif text-[22px] font-semibold leading-[1.2] tracking-[-0.01em] text-[#0B1F3A] line-clamp-2 group-hover:text-[#1E3E6B] transition-colors">
             {book.title}
           </h3>
         </button>
 
-        <p className="mt-1 text-xs text-[#526074] truncate">
-          by {book.author}
-          {book.isOwnPublication ? ' · Original Edition' : ''}
+        <p className="mt-1.5 text-[12.5px] text-[#526074] truncate">
+          {book.author} · {book.pages} pages
         </p>
 
-        <div className="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-[#F0F2F5]">
+        <div className="mt-auto pt-5 flex items-center justify-between gap-2 border-t border-[#F0F2F5]">
           <div className="flex flex-col">
             <span className="text-[15px] font-semibold text-[#0B1F3A] tabular-nums">
               {formatMoney(book.priceUgx, currency, ugxPerUsd)}
@@ -79,7 +86,7 @@ export function BookCard({
             <button
               type="button"
               onClick={() => onSelect(book)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F8F9FB] transition-colors cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
               title="Preview & Details"
               aria-label={`Preview ${book.title}`}
             >
@@ -88,7 +95,7 @@ export function BookCard({
             <button
               type="button"
               onClick={() => onAddToCart(book)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0B1F3A] px-3 text-xs font-semibold text-white hover:bg-[#132D52] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#0B1F3A] px-3.5 text-xs font-semibold text-white hover:bg-[#132D52] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
               <span>Add</span>

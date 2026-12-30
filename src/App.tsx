@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2, X } from 'lucide-react';
 import { AccountPage } from './components/AccountPage.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { BookDetailModal } from './components/BookDetailModal.tsx';
@@ -153,6 +153,7 @@ export default function App() {
     message: string;
   } | null>(null);
   const [verifiedCallbackOrder, setVerifiedCallbackOrder] = useState<Order | null>(null);
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -300,23 +301,31 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-[#0B1F3A]">
-        {siteContent.announcementEnabled && siteContent.announcementText && (
+      <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#0B1F3A]">
+        {!announcementDismissed && siteContent.announcementEnabled && siteContent.announcementText && (
           <div
-            className="text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-3"
+            className="relative text-white text-[11px] sm:text-xs py-2 px-10 text-center flex items-center justify-center gap-3 min-h-[34px]"
             style={{ backgroundColor: siteContent.primaryColor || '#0B1F3A' }}
           >
-            <span>{siteContent.announcementText}</span>
+            <span className="tracking-[0.01em] text-white/90">{siteContent.announcementText}</span>
             {siteContent.announcementCta && (
               <button
                 type="button"
                 onClick={() => setPage('offers')}
-                className="font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="font-semibold underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80"
                 style={{ color: siteContent.accentColor || '#D8AF5E' }}
               >
                 {siteContent.announcementCta}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setAnnouncementDismissed(true)}
+              aria-label="Dismiss announcement"
+              className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-sm text-white/65 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
@@ -393,6 +402,10 @@ export default function App() {
               onSelectBook={setSelectedBook}
               onAddToCart={handleAddToCart}
               onApplyOfferCode={handleApplyOfferCode}
+              onBrowseCatalog={() => {
+                setPage('catalog');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           ) : page === 'account' ? (
             <AccountPage user={user} authReady={authReady} />
@@ -459,7 +472,7 @@ export default function App() {
         />
 
         {toast && (
-          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white shadow-lg border border-[#C6973F]/40">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-sm bg-[#0B1F3A] px-5 py-3 text-xs font-medium text-white shadow-xl border border-[#C6973F]/45 tracking-[0.01em]">
             <CheckCircle2 className="h-4 w-4 text-[#D8AF5E] shrink-0" />
             <span>{toast}</span>
           </div>

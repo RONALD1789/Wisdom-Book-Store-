@@ -39,6 +39,7 @@ export function CartDrawer({
   const subtotalUgx = items.reduce((sum, it) => sum + it.book.priceUgx * it.quantity, 0);
   const discountUgx = appliedCoupon ? Math.min(subtotalUgx - 1000, appliedCoupon.discountUgx) : 0;
   const totalUgx = Math.max(0, subtotalUgx - Math.max(0, discountUgx));
+  const itemCount = items.reduce((sum, it) => sum + it.quantity, 0);
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
@@ -75,53 +76,68 @@ export function CartDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Shopping bag">
-      <div className="fixed inset-0 bg-[#071528]/60 backdrop-blur-xs" onClick={onClose} />
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <ShoppingBag className="h-5 w-5 text-[#9E7426]" />
+    <div
+      className="fixed inset-0 z-50 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Shopping bag"
+    >
+      <div className="fixed inset-0 bg-[#071528]/65 backdrop-blur-xs" onClick={onClose} />
+      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-5">
+          <div className="flex items-baseline gap-2.5">
+            <ShoppingBag className="h-4 w-4 text-[#9E7426] self-center" />
             <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Your Bag</h2>
+            {itemCount > 0 && (
+              <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                ({itemCount})
+              </span>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#526074] hover:bg-[#F8F9FB] hover:text-[#0B1F3A] cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-[#526074] hover:bg-[#F7F8FA] hover:text-[#0B1F3A] transition-colors cursor-pointer"
             aria-label="Close bag"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        {/* Items */}
+        <div className="flex-1 overflow-y-auto px-6 py-6">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center py-12">
-              <ShoppingBag className="h-10 w-10 text-[#CBD5E1]" />
-              <p className="mt-4 font-serif text-xl text-[#0B1F3A]">Your bag is empty</p>
-              <p className="mt-1 text-sm text-[#64748B] max-w-xs">
-                Explore our curated collection of digital editions and print favorites.
+              <div className="h-14 w-14 rounded-sm bg-[#F1F2F4] flex items-center justify-center text-[#94A3B8]">
+                <ShoppingBag className="h-6 w-6 stroke-[1.5]" />
+              </div>
+              <p className="mt-5 font-serif text-2xl font-semibold text-[#0B1F3A]">
+                Your bag is empty
+              </p>
+              <p className="mt-2 text-sm text-[#64748B] max-w-xs leading-relaxed">
+                Explore our original publications and digital editions delivered immediately after checkout.
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-6 rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                className="mt-7 rounded-sm bg-[#0B1F3A] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] transition-colors cursor-pointer"
               >
                 Continue Browsing
               </button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="divide-y divide-[#F0F2F5]">
               {items.map((item) => (
-                <div
-                  key={item.book.id}
-                  className="flex gap-4 border-b border-[#F0F2F5] pb-4"
-                >
-                  <div className="h-24 w-[72px] shrink-0 overflow-hidden rounded-sm shadow-sm">
-                    <BookCover book={item.book} className="h-full w-full" />
+                <div key={item.book.id} className="flex gap-4 py-5 first:pt-0">
+                  <div className="h-24 w-[76px] shrink-0 bg-[#F1F2F4] bg-archival-grid p-1.5 flex items-center justify-center">
+                    <div className="h-full w-full overflow-hidden shadow-md">
+                      <BookCover book={item.book} className="h-full w-full" />
+                    </div>
                   </div>
                   <div className="flex flex-1 flex-col min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-serif text-base font-semibold text-[#0B1F3A] leading-snug line-clamp-2">
+                      <h3 className="font-serif text-[17px] font-semibold text-[#0B1F3A] leading-snug line-clamp-2">
                         {item.book.title}
                       </h3>
                       <button
@@ -130,33 +146,35 @@ export function CartDrawer({
                         className="text-[#94A3B8] hover:text-red-600 transition-colors cursor-pointer shrink-0 p-1"
                         aria-label={`Remove ${item.book.title}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <p className="text-xs text-[#64748B] truncate">{item.book.author} · {item.book.format}</p>
-                    <div className="mt-auto pt-2 flex items-center justify-between">
-                      <div className="inline-flex items-center border border-[#DCE1E8] rounded-md">
+                    <p className="mt-0.5 text-xs text-[#64748B] truncate">
+                      {item.book.author} · {item.book.format}
+                    </p>
+                    <div className="mt-auto pt-3 flex items-center justify-between">
+                      <div className="inline-flex items-center border border-[#DCE1E8] rounded-sm bg-white">
                         <button
                           type="button"
                           onClick={() => onUpdateQty(item.book.id, item.quantity - 1)}
-                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer"
+                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="w-7 text-center text-xs font-semibold tabular-nums">
+                        <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums text-[#0B1F3A]">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => onUpdateQty(item.book.id, item.quantity + 1)}
-                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer"
+                          className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
                           aria-label="Increase quantity"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
                       </div>
-                      <span className="text-sm font-semibold text-[#0B1F3A] tabular-nums">
+                      <span className="font-mono text-sm font-semibold text-[#0B1F3A] tabular-nums">
                         {formatMoney(item.book.priceUgx * item.quantity, currency, ugxPerUsd)}
                       </span>
                     </div>
@@ -167,8 +185,9 @@ export function CartDrawer({
           )}
         </div>
 
+        {/* Summary & Checkout */}
         {items.length > 0 && (
-          <div className="border-t border-[#E6E9EF] bg-[#F8F9FB] px-6 py-5 space-y-4">
+          <div className="border-t border-[#E6E9EF] bg-[#F7F8FA] px-6 py-5 space-y-4">
             {/* Promo Code */}
             <div>
               <div className="flex gap-2">
@@ -179,21 +198,21 @@ export function CartDrawer({
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                     placeholder="Promo code (e.g. WISDOM15)"
-                    className="w-full rounded-md border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 text-xs text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                    className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 font-mono text-xs text-[#0B1F3A] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A] transition-colors"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleApplyCoupon}
                   disabled={validating}
-                  className="rounded-md border border-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-white disabled:opacity-50 cursor-pointer"
+                  className="rounded-sm border border-[#0B1F3A] bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {validating ? 'Checking...' : 'Apply'}
                 </button>
               </div>
               {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
               {appliedCoupon && (
-                <div className="mt-1.5 flex items-center justify-between text-xs text-[#0F766E]">
+                <div className="mt-2 flex items-center justify-between text-xs text-[#0F766E]">
                   <span>{appliedCoupon.message}</span>
                   <button
                     type="button"
@@ -209,31 +228,37 @@ export function CartDrawer({
               )}
             </div>
 
-            <div className="space-y-1.5 text-sm">
+            <div className="space-y-2 text-sm">
               <div className="flex justify-between text-[#526074]">
                 <span>Subtotal</span>
-                <span className="tabular-nums">{formatMoney(subtotalUgx, currency, ugxPerUsd)}</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(subtotalUgx, currency, ugxPerUsd)}
+                </span>
               </div>
               {discountUgx > 0 && (
                 <div className="flex justify-between text-[#0F766E]">
                   <span>Discount ({appliedCoupon?.code})</span>
-                  <span className="tabular-nums">-{formatMoney(discountUgx, currency, ugxPerUsd)}</span>
+                  <span className="font-mono tabular-nums">
+                    -{formatMoney(discountUgx, currency, ugxPerUsd)}
+                  </span>
                 </div>
               )}
-              <div className="flex justify-between pt-2 border-t border-[#E2E6EC] text-base font-bold text-[#0B1F3A]">
+              <div className="flex justify-between pt-3 border-t border-[#DCE1E8] text-base font-semibold text-[#0B1F3A]">
                 <span>Total</span>
-                <span className="tabular-nums">{formatMoney(totalUgx, currency, ugxPerUsd)}</span>
+                <span className="font-mono font-bold tabular-nums">
+                  {formatMoney(totalUgx, currency, ugxPerUsd)}
+                </span>
               </div>
             </div>
 
             <button
               type="button"
               onClick={onCheckout}
-              className="w-full rounded-md bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#132D52] transition-colors cursor-pointer"
+              className="w-full rounded-sm bg-[#0B1F3A] px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] active:scale-[0.99] transition-all cursor-pointer"
             >
               Proceed to Secure Checkout
             </button>
-            <p className="text-center text-[11px] text-[#64748B]">
+            <p className="text-center text-[11px] text-[#64748B] tracking-[0.01em]">
               MTN MoMo · Airtel Money · Visa · Mastercard · Instant PDF Delivery
             </p>
           </div>

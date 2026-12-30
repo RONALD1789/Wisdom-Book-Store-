@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Copy,
+  BookOpen,
   Check,
+  Copy,
   Search,
+  ShoppingBag,
   Star,
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
@@ -17,6 +19,7 @@ import {
   type Testimonial,
 } from '../types.ts';
 import { BookCard } from './BookCard.tsx';
+import { BookCover } from './BookCover.tsx';
 import type { AppPage } from './Header.tsx';
 
 interface HomePageProps {
@@ -150,9 +153,16 @@ export function HomePage({
 
   const featuredMatched = books.filter((b) => b.featured || b.bestseller);
   const featuredBooks = (featuredMatched.length > 0 ? featuredMatched : books).slice(0, 6);
-  const newMatched = books.filter((b) => b.newArrival);
-  const newArrivals = (newMatched.length > 0 ? newMatched : books).slice(0, 3);
+  const featuredIds = new Set(featuredBooks.map((b) => b.id));
+  // Only render a separate New Arrivals row when it introduces books not already shown in Featured
+  const distinctNewArrivals = books
+    .filter((b) => b.newArrival && !featuredIds.has(b.id))
+    .slice(0, 3);
   const topOffer = offers[0];
+  const isDuoShowcase = featuredBooks.length > 0 && featuredBooks.length <= 2;
+
+  const primary = siteContent.primaryColor || '#0B1F3A';
+  const accent = siteContent.accentColor || '#C6973F';
 
   const handleCopy = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -162,28 +172,35 @@ export function HomePage({
   };
 
   return (
-    <div className="bg-[#F8F9FB]">
-      {/* Hero Section */}
-      <section
-        className="relative text-white overflow-hidden"
-        style={{ backgroundColor: siteContent.primaryColor || '#0B1F3A' }}
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch min-h-[540px]">
+    <div className="bg-[#F7F8FA]">
+      {/* Flagship Editorial Hero */}
+      <section className="relative text-white overflow-hidden" style={{ backgroundColor: primary }}>
+        {/* Subtle warm editorial light pool */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 -left-24 h-[520px] w-[520px] rounded-full opacity-20 blur-3xl"
+          style={{ background: `radial-gradient(circle, ${accent} 0%, transparent 70%)` }}
+        />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch min-h-[560px]">
             {/* Left Copy Column */}
-            <div className="lg:col-span-6 py-12 lg:py-16 flex flex-col justify-center">
-              <div
-                className="flex flex-wrap items-center gap-3 text-xs font-medium tracking-wide"
-                style={{ color: siteContent.accentColor || '#D8AF5E' }}
-              >
-                <span>{siteContent.heroEyebrow}</span>
+            <div className="lg:col-span-6 py-12 sm:py-16 lg:py-20 flex flex-col justify-center">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 shrink-0" style={{ backgroundColor: accent }} aria-hidden="true" />
+                <span
+                  className="text-xs font-medium tracking-[0.06em]"
+                  style={{ color: accent }}
+                >
+                  {siteContent.heroEyebrow}
+                </span>
               </div>
 
-              <h1 className="mt-4 font-serif text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.08] tracking-tight text-white">
+              <h1 className="mt-5 font-serif text-[clamp(2.4rem,4.4vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.015em] text-white max-w-xl">
                 {siteContent.heroTitle}
               </h1>
 
-              <p className="mt-5 text-[15px] sm:text-base leading-relaxed text-[#CBD5E1] max-w-xl">
+              <p className="mt-6 text-[15.5px] leading-[1.7] text-[#D0DAE8] max-w-lg">
                 {siteContent.heroSubtitle}
               </p>
 
@@ -193,9 +210,9 @@ export function HomePage({
                   e.preventDefault();
                   onSearchSubmit(heroSearch.trim());
                 }}
-                className="mt-7 flex items-center rounded-md bg-white p-1.5 shadow-lg max-w-lg"
+                className="mt-8 flex items-center rounded-md bg-white p-1.5 shadow-[0_18px_36px_-14px_rgba(0,0,0,0.45)] max-w-lg"
               >
-                <Search className="h-4 w-4 text-[#64748B] ml-2.5 shrink-0" />
+                <Search className="h-4 w-4 text-[#64748B] ml-3 shrink-0" />
                 <input
                   type="search"
                   value={heroSearch}
@@ -205,20 +222,20 @@ export function HomePage({
                 />
                 <button
                   type="submit"
-                  className="rounded-[5px] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
-                  style={{ backgroundColor: siteContent.primaryColor || '#0B1F3A' }}
+                  className="rounded-[5px] px-5 py-2.5 text-xs font-semibold tracking-[0.02em] text-white whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95 transition-opacity"
+                  style={{ backgroundColor: primary }}
                 >
                   Search
                 </button>
               </form>
 
               {/* Primary CTAs + Currency Switcher */}
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate('catalog')}
-                  className="inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-semibold text-[#0B1F3A] hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
-                  style={{ backgroundColor: siteContent.accentColor || '#C6973F' }}
+                  className="inline-flex h-12 items-center gap-2 rounded-md px-6 text-sm font-semibold text-[#0B1F3A] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-md"
+                  style={{ backgroundColor: accent }}
                 >
                   {siteContent.heroPrimaryCta}
                   <ArrowRight className="h-4 w-4" />
@@ -226,26 +243,26 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => {
-                    const el = document.getElementById('popular-categories');
+                    const el = document.getElementById('featured-editions');
                     if (el) {
                       el.scrollIntoView({ behavior: 'smooth' });
                     } else {
                       onNavigate('catalog');
                     }
                   }}
-                  className="inline-flex items-center gap-2 rounded-md border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex h-12 items-center gap-2 rounded-md border border-white/30 px-6 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {siteContent.heroSecondaryCta}
                 </button>
-                <div className="inline-flex rounded-md border border-white/25 bg-white/10 p-0.5 ml-auto sm:ml-2">
+                <div className="inline-flex h-10 items-center rounded-md border border-white/20 bg-white/8 p-0.5 ml-auto sm:ml-2">
                   {(['UGX', 'USD'] as CurrencyCode[]).map((code) => (
                     <button
                       key={code}
                       type="button"
                       onClick={() => onCurrencyChange(code)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-colors cursor-pointer ${
+                      className={`h-full px-3 text-xs font-semibold rounded-[4px] transition-colors cursor-pointer ${
                         currency === code
-                          ? 'bg-white text-[#0B1F3A]'
+                          ? 'bg-white text-[#0B1F3A] shadow-xs'
                           : 'text-white/80 hover:text-white'
                       }`}
                     >
@@ -256,15 +273,15 @@ export function HomePage({
               </div>
             </div>
 
-            {/* Right Full-Bleed Image / Adaptive Video Column */}
+            {/* Right Full-Bleed Image / Adaptive Looping Video Column */}
             <div
               ref={heroMediaContainerRef}
               className={`lg:col-span-6 relative -mx-4 sm:-mx-6 lg:mx-0 lg:-mr-8 overflow-hidden ${
                 hasHeroVideo
                   ? useContainVideo
-                    ? 'min-h-[360px] sm:min-h-[440px] lg:min-h-[540px] flex items-center justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-8'
-                    : 'min-h-[300px] sm:min-h-[380px] lg:min-h-full'
-                  : 'min-h-[300px] lg:min-h-full'
+                    ? 'min-h-[380px] sm:min-h-[460px] lg:min-h-[560px] flex items-center justify-center px-5 py-8 sm:px-8 sm:py-10 lg:px-10'
+                    : 'min-h-[320px] sm:min-h-[400px] lg:min-h-full'
+                  : 'min-h-[320px] lg:min-h-full'
               }`}
             >
               {hasHeroVideo ? (
@@ -278,20 +295,20 @@ export function HomePage({
                         <img
                           src={videoMeta.ambientBg}
                           alt=""
-                          className="h-full w-full scale-125 object-cover blur-3xl opacity-55"
+                          className="h-full w-full scale-125 object-cover blur-3xl opacity-50"
                         />
                       ) : (
                         <div
                           className="h-full w-full"
                           style={{
-                            background: `radial-gradient(circle at 60% 45%, ${siteContent.accentColor || '#C6973F'}40, ${siteContent.primaryColor || '#0B1F3A'} 72%)`,
+                            background: `radial-gradient(circle at 60% 45%, ${accent}38, ${primary} 72%)`,
                           }}
                         />
                       )}
                       <div
                         className="absolute inset-0"
                         style={{
-                          background: `linear-gradient(180deg, ${siteContent.primaryColor || '#0B1F3A'}40 0%, ${siteContent.primaryColor || '#0B1F3A'}70 100%)`,
+                          background: `linear-gradient(180deg, ${primary}38 0%, ${primary}66 100%)`,
                         }}
                       />
                     </div>
@@ -328,8 +345,8 @@ export function HomePage({
                     className={
                       useContainVideo
                         ? isPortraitVideo
-                          ? 'relative z-10 max-h-[460px] sm:max-h-[500px] lg:max-h-[500px] w-auto max-w-full rounded-xl border border-white/15 bg-black/20 shadow-2xl object-contain transition-opacity duration-300'
-                          : 'relative z-10 max-h-[420px] sm:max-h-[470px] lg:max-h-[490px] w-full max-w-full rounded-xl border border-white/15 bg-black/20 shadow-2xl object-contain transition-opacity duration-300'
+                          ? 'relative z-10 max-h-[460px] sm:max-h-[500px] lg:max-h-[510px] w-auto max-w-full rounded-xl border border-white/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
+                          : 'relative z-10 max-h-[420px] sm:max-h-[470px] lg:max-h-[490px] w-full max-w-full rounded-xl border border-white/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
                         : 'absolute inset-0 h-full w-full object-cover transition-opacity duration-300'
                     }
                   />
@@ -338,7 +355,7 @@ export function HomePage({
                     <div
                       className="pointer-events-none absolute inset-0"
                       style={{
-                        background: `linear-gradient(to right, ${siteContent.primaryColor || '#0B1F3A'}99, ${siteContent.primaryColor || '#0B1F3A'}1F 32%, transparent 65%)`,
+                        background: `linear-gradient(to right, ${primary}99, ${primary}1F 32%, transparent 65%)`,
                       }}
                     />
                   )}
@@ -355,7 +372,7 @@ export function HomePage({
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      background: `linear-gradient(to right, ${siteContent.primaryColor || '#0B1F3A'}CC, ${siteContent.primaryColor || '#0B1F3A'}33, transparent)`,
+                      background: `linear-gradient(to right, ${primary}CC, ${primary}33, transparent)`,
                     }}
                   />
                 </>
@@ -364,13 +381,13 @@ export function HomePage({
                   <div
                     className="absolute inset-0"
                     style={{
-                      background: `radial-gradient(circle at 70% 40%, ${siteContent.accentColor || '#C6973F'}33, ${siteContent.primaryColor || '#0B1F3A'})`,
+                      background: `radial-gradient(circle at 70% 40%, ${accent}33, ${primary})`,
                     }}
                   />
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      background: `linear-gradient(to right, ${siteContent.primaryColor || '#0B1F3A'}CC, ${siteContent.primaryColor || '#0B1F3A'}33, transparent)`,
+                      background: `linear-gradient(to right, ${primary}CC, ${primary}33, transparent)`,
                     }}
                   />
                 </>
@@ -380,13 +397,18 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Quiet Trust Strip */}
-      <section className="border-b border-[#E6E9EF] bg-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+      {/* Editorial Trust Strip */}
+      <section className="border-b border-[#E5E8EE] bg-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#EBEEF3]">
           {siteContent.trustItems.map((item, idx) => (
-            <div key={idx}>
-              <p className="font-semibold text-[#0B1F3A]">{item.title}</p>
-              <p className="text-xs text-[#64748B] tabular-nums">
+            <div key={idx} className="py-5 sm:py-6 lg:px-6 first:lg:pl-0 last:lg:pr-0">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-mono text-[11px] font-medium text-[#9E7426] tabular-nums">
+                  0{idx + 1}.
+                </span>
+                <p className="text-[13.5px] font-semibold text-[#0B1F3A]">{item.title}</p>
+              </div>
+              <p className="mt-1 pl-7 text-xs text-[#64748B] tabular-nums leading-relaxed">
                 {idx === 2
                   ? `1 USD ≈ UGX ${exchangeRate.ugxPerUsd.toLocaleString()}`
                   : item.subtitle}
@@ -396,76 +418,290 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Featured & Bestsellers */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+      {/* Featured Collection — Editorial Duo Spread or Balanced Grid */}
+      <section id="featured-editions" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-[#E5E8EE] mb-12">
           <div>
-            <p className="text-xs font-semibold text-[#9E7426] tracking-wide">
+            <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
               {siteContent.featuredEyebrow}
             </p>
-            <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h2 className="mt-2 font-serif text-3xl sm:text-[42px] font-semibold leading-[1.1] tracking-[-0.01em] text-[#0B1F3A]">
               {siteContent.featuredTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('catalog')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] hover:text-[#9E7426] transition-colors cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] border-b border-[#0B1F3A]/30 pb-1 hover:border-[#9E7426] hover:text-[#9E7426] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
           >
-            View all books
+            Browse full catalog
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
-        <div
-          className={`grid grid-cols-1 gap-6 lg:gap-8 ${
-            featuredBooks.length <= 2 ? 'sm:grid-cols-2 max-w-4xl' : 'sm:grid-cols-2 lg:grid-cols-3'
-          }`}
-        >
-          {featuredBooks.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              currency={currency}
-              ugxPerUsd={exchangeRate.ugxPerUsd}
-              onSelect={onSelectBook}
-              onAddToCart={onAddToCart}
-            />
-          ))}
-        </div>
+        {isDuoShowcase ? (
+          <div className="space-y-12 lg:space-y-16">
+            {featuredBooks.map((book, idx) => {
+              const reversed = idx % 2 === 1;
+              const hasDiscount =
+                typeof book.compareAtPriceUgx === 'number' && book.compareAtPriceUgx > book.priceUgx;
+              return (
+                <article
+                  key={book.id}
+                  className="group grid grid-cols-1 lg:grid-cols-12 rounded-lg border border-[#E5E8EE] bg-white overflow-hidden transition-shadow duration-300 ease-editorial hover:shadow-[0_20px_48px_-20px_rgba(11,31,58,0.16)]"
+                >
+                  {/* Archival Cover Presentation */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectBook(book)}
+                    className={`lg:col-span-5 relative flex items-center justify-center bg-[#F1F2F4] bg-archival-grid p-10 sm:p-12 lg:p-14 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6973F] ${
+                      reversed ? 'lg:order-2' : ''
+                    }`}
+                    aria-label={`View details for ${book.title}`}
+                  >
+                    <div className="w-56 sm:w-64 aspect-[3/4] rounded-[3px] overflow-hidden book-edition-shadow-lg transition-transform duration-500 ease-editorial group-hover:-translate-y-1.5">
+                      <BookCover book={book} className="h-full w-full" />
+                    </div>
+                  </button>
+
+                  {/* Editorial Prose & Purchase Column */}
+                  <div
+                    className={`lg:col-span-7 p-8 sm:p-12 lg:p-14 flex flex-col justify-center ${
+                      reversed ? 'lg:order-1' : ''
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.03em] text-[#64748B]">
+                      <span className="font-mono text-[#9E7426] font-semibold tabular-nums">
+                        Edition 0{idx + 1}
+                      </span>
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <span>{book.category}</span>
+                      {book.isOwnPublication && (
+                        <>
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span className="text-[#0B1F3A]">Original Publication</span>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectBook(book)}
+                      className="mt-3 text-left cursor-pointer focus-visible:outline-none focus-visible:underline"
+                    >
+                      <h3 className="font-serif text-3xl sm:text-[40px] font-semibold leading-[1.1] tracking-[-0.015em] text-[#0B1F3A] group-hover:text-[#1E3E6B] transition-colors">
+                        {book.title}
+                      </h3>
+                    </button>
+
+                    {book.subtitle && (
+                      <p className="mt-2 font-serif text-lg italic text-[#526074]">
+                        {book.subtitle}
+                      </p>
+                    )}
+
+                    <p className="mt-4 text-xs font-medium text-[#526074]">
+                      By <span className="text-[#0B1F3A] font-semibold">{book.author}</span>
+                      <span aria-hidden="true" className="mx-2 text-[#CBD5E1]">·</span>
+                      <span className="tabular-nums">{book.pages} pages</span>
+                      <span aria-hidden="true" className="mx-2 text-[#CBD5E1]">·</span>
+                      <span>{book.language}</span>
+                      <span aria-hidden="true" className="mx-2 text-[#CBD5E1]">·</span>
+                      <span className="tabular-nums">{book.publishedYear}</span>
+                    </p>
+
+                    <p className="mt-5 text-[15px] leading-[1.72] text-[#3E4C5E] max-w-xl line-clamp-4">
+                      {book.description || book.summary}
+                    </p>
+
+                    <div className="mt-8 pt-6 border-t border-[#EBEEF3] flex flex-wrap items-center justify-between gap-5">
+                      <div>
+                        <div className="flex items-baseline gap-3">
+                          <span className="text-2xl font-bold text-[#0B1F3A] tabular-nums">
+                            {formatMoney(book.priceUgx, currency, exchangeRate.ugxPerUsd)}
+                          </span>
+                          {hasDiscount && (
+                            <span className="text-sm text-[#94A3B8] line-through tabular-nums">
+                              {formatMoney(book.compareAtPriceUgx!, currency, exchangeRate.ugxPerUsd)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#64748B] mt-0.5">{book.format} · Instant protected delivery</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectBook(book)}
+                          className="inline-flex h-11 items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-5 text-xs font-semibold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <BookOpen className="h-3.5 w-3.5 text-[#9E7426]" />
+                          Read Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onAddToCart(book)}
+                          className="inline-flex h-11 items-center gap-2 rounded-md bg-[#0B1F3A] px-5 text-xs font-semibold text-white hover:bg-[#132D52] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                        >
+                          <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                          Add to Bag
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8">
+            {featuredBooks.map((book) => (
+              <BookCard
+                key={book.id}
+                book={book}
+                currency={currency}
+                ugxPerUsd={exchangeRate.ugxPerUsd}
+                onSelect={onSelectBook}
+                onAddToCart={onAddToCart}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Popular Categories */}
-      <section id="popular-categories" className="border-y border-[#E6E9EF] bg-white py-16">
+      {/* Bookplate Special Offer Invitation */}
+      {topOffer && (
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
+          <div
+            className="relative rounded-lg text-white p-2.5 shadow-[0_22px_48px_-20px_rgba(11,31,58,0.35)]"
+            style={{ backgroundColor: primary }}
+          >
+            <div
+              className="rounded-[5px] border px-6 sm:px-12 py-9 sm:py-12 flex flex-col md:flex-row md:items-center justify-between gap-8"
+              style={{ borderColor: `${accent}4D` }}
+            >
+              <div className="max-w-xl">
+                <p
+                  className="text-xs font-medium tracking-[0.06em]"
+                  style={{ color: accent }}
+                >
+                  {siteContent.specialOfferEyebrow}
+                </p>
+                <h3 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-white leading-tight">
+                  {topOffer.title}
+                </h3>
+                <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#CBD5E1]">
+                  {topOffer.description}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopy(topOffer.code)}
+                  className="inline-flex h-12 items-center gap-2 rounded-md border border-dashed px-5 font-mono text-sm font-semibold tracking-wider hover:bg-white/10 transition-colors cursor-pointer"
+                  style={{
+                    borderColor: accent,
+                    color: accent,
+                  }}
+                >
+                  {copiedCode === topOffer.code ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Copied {topOffer.code}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      {topOffer.code}
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('catalog')}
+                  className="inline-flex h-12 items-center rounded-md bg-white px-6 text-sm font-semibold text-[#0B1F3A] hover:bg-[#F6EEDB] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Shop Collection
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Additional New Arrivals (only when distinct from Featured) */}
+      {distinctNewArrivals.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
+          <div className="flex items-end justify-between gap-4 pb-6 border-b border-[#E5E8EE] mb-10">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
+                {siteContent.newArrivalsEyebrow}
+              </p>
+              <h2 className="mt-1.5 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+                {siteContent.newArrivalsTitle}
+              </h2>
+            </div>
+            <span className="hidden sm:inline text-xs text-[#64748B] tabular-nums">
+              Prices shown in {currency}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8">
+            {distinctNewArrivals.map((book) => (
+              <BookCard
+                key={book.id}
+                book={book}
+                currency={currency}
+                ugxPerUsd={exchangeRate.ugxPerUsd}
+                onSelect={onSelectBook}
+                onAddToCart={onAddToCart}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Publishing Departments Directory */}
+      <section id="popular-categories" className="border-y border-[#E5E8EE] bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-10">
-            <p className="text-xs font-semibold text-[#9E7426] tracking-wide">
+          <div className="mb-10 max-w-2xl">
+            <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
               {siteContent.categoriesEyebrow}
             </p>
-            <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
               {siteContent.categoriesTitle}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E6E9EF] border border-[#E6E9EF] rounded-md overflow-hidden">
-            {categories.map((category) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-[#E5E8EE]">
+            {categories.map((category, idx) => {
               const count = books.filter((b) => b.category === category).length;
               return (
                 <button
                   key={category}
                   type="button"
                   onClick={() => onSelectCategory(category)}
-                  className="flex items-center justify-between bg-white px-6 py-5 text-left hover:bg-[#F8F9FB] transition-colors group cursor-pointer"
+                  className={`flex items-center justify-between border-b border-[#E5E8EE] py-5 sm:px-5 text-left transition-colors duration-150 group cursor-pointer ${
+                    count > 0 ? 'hover:bg-[#F7F8FA]' : 'hover:bg-[#FAFAFC]'
+                  } ${idx % 3 === 0 ? 'lg:pl-0' : ''}`}
                 >
-                  <div>
-                    <p className="font-serif text-xl font-semibold text-[#0B1F3A] group-hover:text-[#9E7426] transition-colors">
+                  <div className="min-w-0 pr-3">
+                    <p
+                      className={`font-serif text-[21px] font-semibold truncate transition-colors ${
+                        count > 0
+                          ? 'text-[#0B1F3A] group-hover:text-[#9E7426]'
+                          : 'text-[#475569] group-hover:text-[#0B1F3A]'
+                      }`}
+                    >
                       {category}
                     </p>
                     <p className="mt-0.5 text-xs text-[#64748B] tabular-nums">
-                      {count} {count === 1 ? 'title' : 'titles'} available
+                      {count > 0
+                        ? `${count} ${count === 1 ? 'edition' : 'editions'} available`
+                        : 'Coming soon'}
                     </p>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-[#94A3B8] group-hover:text-[#0B1F3A] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  <ArrowRight className="h-4 w-4 text-[#94A3B8] group-hover:text-[#9E7426] group-hover:translate-x-1 transition-all duration-150 shrink-0" />
                 </button>
               );
             })}
@@ -473,102 +709,15 @@ export function HomePage({
         </div>
       </section>
 
-      {/* New Arrivals + Special Offer Split */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
-        {topOffer && (
-          <div
-            className="mb-14 rounded-lg text-white px-6 sm:px-10 py-8 sm:py-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b-2"
-            style={{
-              backgroundColor: siteContent.primaryColor || '#0B1F3A',
-              borderBottomColor: siteContent.accentColor || '#C6973F',
-            }}
-          >
-            <div className="max-w-xl">
-              <p
-                className="text-xs font-semibold tracking-wide"
-                style={{ color: siteContent.accentColor || '#D8AF5E' }}
-              >
-                {siteContent.specialOfferEyebrow}
-              </p>
-              <h3 className="mt-1.5 font-serif text-3xl font-semibold text-white">
-                {topOffer.title}
-              </h3>
-              <p className="mt-2 text-sm text-[#CBD5E1]">{topOffer.description}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleCopy(topOffer.code)}
-                className="inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-mono font-semibold hover:bg-white/10 cursor-pointer"
-                style={{
-                  borderColor: siteContent.accentColor || '#C6973F',
-                  color: siteContent.accentColor || '#D8AF5E',
-                }}
-              >
-                {copiedCode === topOffer.code ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    Copied {topOffer.code}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" />
-                    {topOffer.code}
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('catalog')}
-                className="rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] hover:bg-[#F6EEDB] transition-colors cursor-pointer"
-              >
-                Shop Discounted Books
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-end justify-between gap-4 mb-8">
-          <div>
-            <p className="text-xs font-semibold text-[#9E7426] tracking-wide">
-              {siteContent.newArrivalsEyebrow}
-            </p>
-            <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
-              {siteContent.newArrivalsTitle}
-            </h2>
-          </div>
-          <span className="hidden sm:inline text-xs text-[#64748B] tabular-nums">
-            Showing prices in {currency} ({formatMoney(20000, currency, exchangeRate.ugxPerUsd)} example)
-          </span>
-        </div>
-
-        <div
-          className={`grid grid-cols-1 gap-6 lg:gap-8 ${
-            newArrivals.length <= 2 ? 'sm:grid-cols-2 max-w-4xl' : 'sm:grid-cols-2 lg:grid-cols-3'
-          }`}
-        >
-          {newArrivals.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              currency={currency}
-              ugxPerUsd={exchangeRate.ugxPerUsd}
-              onSelect={onSelectBook}
-              onAddToCart={onAddToCart}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Customer Testimonials */}
+      {/* Reader Endorsements */}
       {testimonials.length > 0 && (
-        <section className="border-t border-[#E6E9EF] bg-white py-16">
+        <section className="py-16 sm:py-24 bg-[#F7F8FA]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-10 max-w-2xl">
-              <p className="text-xs font-semibold text-[#9E7426] tracking-wide">
+            <div className="mb-12 max-w-2xl">
+              <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
                 {siteContent.testimonialsEyebrow}
               </p>
-              <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
                 {siteContent.testimonialsTitle}
               </h2>
             </div>
@@ -577,19 +726,19 @@ export function HomePage({
               {testimonials.map((t) => (
                 <figure
                   key={t.id}
-                  className="flex flex-col justify-between rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-6 sm:p-8"
+                  className="flex flex-col justify-between rounded-lg border border-[#E5E8EE] bg-white p-7 sm:p-9"
                 >
                   <div>
-                    <div className="flex items-center gap-0.5 text-[#C6973F]">
+                    <div className="flex items-center gap-1 text-[#C6973F]">
                       {Array.from({ length: t.rating }).map((_, idx) => (
-                        <Star key={idx} className="h-4 w-4 fill-current" />
+                        <Star key={idx} className="h-3.5 w-3.5 fill-current" />
                       ))}
                     </div>
-                    <blockquote className="mt-4 font-serif text-xl leading-relaxed text-[#0B1F3A]">
+                    <blockquote className="mt-5 font-serif text-[22px] leading-[1.48] text-[#0B1F3A]">
                       “{t.quote}”
                     </blockquote>
                   </div>
-                  <figcaption className="mt-6 pt-4 border-t border-[#E6E9EF] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <figcaption className="mt-7 pt-4 border-t border-[#EBEEF3] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-semibold text-[#0B1F3A]">{t.name}</span>
                       {t.role && <span className="text-[#64748B]"> · {t.role}</span>}

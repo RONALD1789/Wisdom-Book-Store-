@@ -57,14 +57,14 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
 
   if (book.coverUrl && !imgFailed) {
     return (
-      <div className={`relative overflow-hidden bg-[#0B1F3A]/95 ${className}`}>
+      <div className={`relative overflow-hidden bg-[#0B1F3A] ${className}`}>
         {isLandscape && (
           <img
             src={book.coverUrl}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-md"
+            className="absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-lg"
           />
         )}
         <img
@@ -78,11 +78,13 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
             }
           }}
           onError={() => setImgFailed(true)}
-          className={`relative z-10 h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
-            isLandscape ? 'object-contain p-1.5' : 'object-cover'
+          className={`relative z-10 h-full w-full transition-transform duration-500 ease-editorial group-hover:scale-[1.03] ${
+            isLandscape ? 'object-contain p-2' : 'object-cover'
           }`}
         />
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-3 bg-gradient-to-r from-black/20 to-transparent" />
+        {/* Subtle clothbound spine crease & right page edge light */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-4 bg-gradient-to-r from-black/28 via-white/8 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-px bg-white/15" />
       </div>
     );
   }
@@ -100,10 +102,10 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
       style={{ backgroundColor: palette.bg, color: palette.text }}
     >
       <div
-        className="pointer-events-none absolute inset-2.5 border"
+        className="pointer-events-none absolute inset-3 border"
         style={{ borderColor: `${palette.accent}66` }}
       />
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-black/28 via-white/8 to-transparent" />
 
       <div className="relative z-10 text-[10px] tracking-[0.18em] uppercase opacity-80 line-clamp-1">
         {book.category.replace(' Books', '')}

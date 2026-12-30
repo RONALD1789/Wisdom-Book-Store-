@@ -40,13 +40,13 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E2E6EC] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-line Brand */}
+    <header className="sticky top-0 z-40 border-b border-[#E5E8EE] bg-white/92 backdrop-blur-lg">
+      <div className="mx-auto flex h-[68px] sm:h-[74px] max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+        {/* Zone 1: Brand wordmark / official logo */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] rounded-sm"
+          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] focus-visible:ring-offset-2 rounded-sm shrink-0"
           aria-label={`${storeName} home`}
         >
           <BrandLogo
@@ -58,8 +58,8 @@ export function Header({
           />
         </button>
 
-        {/* Zone 2: 5 clean single-line text nav links */}
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+        {/* Zone 2: Clean single-line editorial nav links */}
+        <nav className="hidden md:flex items-center gap-8" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const active = activePage === item.id;
             return (
@@ -67,27 +67,30 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`group relative py-1 text-[13.5px] font-medium tracking-[0.01em] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:text-[#0B1F3A] ${
                   active
-                    ? 'text-[#0B1F3A]'
+                    ? 'text-[#0B1F3A] font-semibold'
                     : 'text-[#526074] hover:text-[#0B1F3A]'
                 }`}
               >
                 {item.label}
-                {active && (
-                  <span className="absolute inset-x-0 -bottom-[19px] h-[2px] bg-[#C6973F]" />
-                )}
+                <span
+                  className={`absolute inset-x-0 -bottom-[24px] h-[2px] transition-transform duration-200 ease-editorial origin-left ${
+                    active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100 opacity-40'
+                  }`}
+                  style={{ backgroundColor: accentColor || '#C6973F' }}
+                />
               </button>
             );
           })}
         </nav>
 
-        {/* Zone 3: 1 primary action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Single primary action */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors hover:bg-[#132D52] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F]"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[#0B1F3A] px-4 text-xs font-semibold tracking-[0.01em] text-white whitespace-nowrap shrink-0 transition-all duration-150 hover:bg-[#132D52] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] focus-visible:ring-offset-2"
             aria-label={`Open shopping bag with ${cartCount} items`}
           >
             <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
@@ -97,7 +100,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-[#0B1F3A] cursor-pointer"
+            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
             aria-label="Toggle menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -107,7 +110,7 @@ export function Header({
 
       {mobileOpen && (
         <nav
-          className="md:hidden border-t border-[#E2E6EC] bg-white px-4 py-3 flex flex-col gap-1"
+          className="md:hidden border-t border-[#E5E8EE] bg-white px-4 py-3 flex flex-col gap-1 shadow-lg"
           aria-label="Mobile navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -117,10 +120,10 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-md text-sm font-medium ${
+                className={`w-full text-left px-4 py-3 rounded-md text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-[#F6EEDB] text-[#0B1F3A]'
-                    : 'text-[#526074] hover:bg-[#F8F9FB]'
+                    ? 'bg-[#F6EEDB]/75 text-[#0B1F3A] font-semibold'
+                    : 'text-[#526074] hover:bg-[#F7F8FA] hover:text-[#0B1F3A]'
                 }`}
               >
                 {item.label}

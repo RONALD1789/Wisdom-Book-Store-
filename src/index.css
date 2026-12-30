@@ -5,15 +5,17 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  --color-navy-950: #071528;
+  --color-navy-950: #061224;
   --color-navy-900: #0B1F3A;
   --color-navy-800: #132D52;
   --color-navy-700: #1E3E6B;
+  --color-gold-700: #87611D;
   --color-gold-600: #9E7426;
   --color-gold-500: #C6973F;
   --color-gold-400: #D8AF5E;
   --color-gold-100: #F6EEDB;
-  --color-paper: #F8F9FB;
+  --color-paper: #F7F8FA;
+  --color-mat: #F1F2F4;
   --color-surface: #FFFFFF;
 }
 
@@ -21,16 +23,58 @@
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: #F8F9FB;
+    background-color: #F7F8FA;
+    color: #0B1F3A;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #F7F8FA;
     color: #0B1F3A;
   }
 
-  h1, h2, h3, .font-display {
+  h1, h2, h3, h4, .font-display {
     font-family: var(--font-serif);
     text-wrap: balance;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Realistic book cover depth (clothbound edition shadow) */
+.book-edition-shadow {
+  box-shadow:
+    0 20px 36px -14px rgba(11, 31, 58, 0.28),
+    0 6px 14px -6px rgba(11, 31, 58, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.book-edition-shadow-lg {
+  box-shadow:
+    0 28px 52px -16px rgba(11, 31, 58, 0.34),
+    0 10px 22px -10px rgba(11, 31, 58, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Smooth editorial settle transitions */
+.ease-editorial {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle paper grain background texture using pure CSS radial dots */
+.bg-archival-grid {
+  background-image: radial-gradient(rgba(11, 31, 58, 0.045) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
