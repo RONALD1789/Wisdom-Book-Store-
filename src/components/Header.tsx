@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { Menu, Search, ShoppingCart, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.tsx';
 
 export type AppPage = 'home' | 'catalog' | 'offers' | 'account' | 'admin';
@@ -118,7 +118,7 @@ export function Header({
             className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-semibold tracking-[0.01em] text-on-dark whitespace-nowrap shrink-0 transition-all duration-150 hover:bg-brand-primary-hover active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
             aria-label={`Open shopping bag, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
           >
-            <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
+            <ShoppingCart className="h-3.5 w-3.5 text-brand-accent-light" />
             <span className="tabular-nums">Bag ({cartCount})</span>
           </button>
 
