@@ -118,6 +118,7 @@ export function CatalogPage({
                 key={code}
                 type="button"
                 onClick={() => onCurrencyChange(code)}
+                aria-pressed={currency === code}
                 className={`px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] rounded-[2px] transition-colors cursor-pointer ${
                   currency === code
                     ? 'bg-brand-primary text-on-dark'
@@ -208,6 +209,7 @@ export function CatalogPage({
                 key={opt.id}
                 type="button"
                 onClick={() => onFormatChange(opt.id)}
+                aria-pressed={formatFilter === opt.id}
                 className={`px-3 py-1.5 text-xs font-medium rounded-[5px] whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                   formatFilter === opt.id
                     ? 'bg-white text-heading font-semibold shadow-xs'
@@ -238,8 +240,8 @@ export function CatalogPage({
         {/* Minimal Underline Category Tabs */}
         <div
           className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-b border-[#E6E9EF]"
-          role="tablist"
-          aria-label="Book categories"
+          role="group"
+          aria-label="Filter by book category"
         >
           {(['All', ...categories] as const).map((cat) => {
             const active = selectedCategory === cat;
@@ -247,8 +249,7 @@ export function CatalogPage({
               <button
                 key={cat}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => onCategoryChange(cat)}
                 className={`relative pb-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
@@ -270,7 +271,11 @@ export function CatalogPage({
 
         {/* Book Grid */}
         {filtered.length === 0 ? (
-          <div className="mt-14 rounded-sm border border-[#E6E9EF] bg-white py-20 text-center px-6">
+          <div
+            className="mt-14 rounded-sm border border-[#E6E9EF] bg-white py-20 text-center px-6"
+            role="status"
+            aria-live="polite"
+          >
             <p className="font-serif text-3xl text-heading">
               {formatFilter === 'hard_copy' && books.length > 0 && hardCopyCount === 0
                 ? 'No printed hard copies in stock yet'
@@ -295,7 +300,7 @@ export function CatalogPage({
             </button>
           </div>
         ) : (
-          <div className={`mt-10 grid grid-cols-1 ${gridClasses}`}>
+          <div className={`mt-10 grid grid-cols-1 ${gridClasses}`} aria-label="Book editions">
             {filtered.map((book) => (
               <BookCard
                 key={book.id}
