@@ -1024,3 +1024,55 @@
     gap: 0.75rem 1.1rem;
   }
 }
+
+
+/* Book card touch and content resilience */
+@layer components {
+  .book-card {
+    min-width: 0;
+  }
+
+  .book-card > div:last-child {
+    min-width: 0;
+  }
+
+  .book-card h3,
+  .book-card p,
+  .book-card span {
+    overflow-wrap: anywhere;
+  }
+
+  .book-card button:focus-visible {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 3px;
+  }
+}
+
+@media (max-width: 420px) {
+  .book-card > div:last-child {
+    padding: 0.875rem;
+  }
+
+  .book-card > div:last-child > div:last-child {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .book-card > div:last-child > div:last-child > div:last-child {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .book-card > div:last-child > div:last-child > div:last-child button {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-card,
+  .book-card * {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
