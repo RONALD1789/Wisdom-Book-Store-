@@ -65,7 +65,7 @@ export function CatalogPage({
       if (selectedCategory !== 'All' && b.category !== selectedCategory) return false;
       if (sourceFilter === 'original' && !b.isOwnPublication) return false;
       if (sourceFilter === 'curated' && b.isOwnPublication) return false;
-      if (formatFilter === 'hard_copy' && !hasHardCopyOption(b)) return false;
+      if (formatFilter === 'hard_copy' && (!hasHardCopyOption(b) || !isHardCopyInStock(b, 1))) return false;
       if (formatFilter === 'digital_only' && hasHardCopyOption(b)) return false;
       if (q) {
         const hay = `${b.title} ${b.subtitle || ''} ${b.author} ${b.category} ${b.description}`.toLowerCase();
@@ -101,7 +101,7 @@ export function CatalogPage({
             <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-semibold text-heading leading-[1.08] tracking-[-0.015em] text-balance">
               {selectedCategory === 'All' ? siteContent.catalogTitle : selectedCategory}
             </h1>
-            <p className="mt-3 text-sm text-muted tabular-nums">
+            <p className="mt-3 text-sm text-muted tabular-nums" aria-live="polite" aria-atomic="true">
               Showing {filtered.length} of {books.length}{' '}
               {books.length === 1 ? 'edition' : 'editions'} · {hardCopyCount} hard copy in stock · 1 USD ≈ UGX{' '}
               {exchangeRate.ugxPerUsd.toLocaleString()}
@@ -134,7 +134,11 @@ export function CatalogPage({
         <div className="catalog-page__toolbar mt-7 flex flex-col lg:flex-row gap-3.5">
           <div className="relative flex-1">
             <Search className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <label className="sr-only" htmlFor="catalog-book-search">
+              Search books by title, author, topic, or keyword
+            </label>
             <input
+              id="catalog-book-search"
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -154,7 +158,11 @@ export function CatalogPage({
           </div>
 
           <div className="flex flex-wrap gap-3">
+            <label className="sr-only" htmlFor="catalog-publisher-filter">
+              Filter by publisher
+            </label>
             <select
+              id="catalog-publisher-filter"
               value={sourceFilter}
               onChange={(e) => onSourceChange(e.target.value as 'all' | 'original' | 'curated')}
               className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary transition-colors"
@@ -164,7 +172,11 @@ export function CatalogPage({
               <option value="curated">Guest Authors</option>
             </select>
 
+            <label className="sr-only" htmlFor="catalog-sort">
+              Sort book catalogue
+            </label>
             <select
+              id="catalog-sort"
               value={sortBy}
               onChange={(e) => onSortChange(e.target.value as CatalogSort)}
               className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary transition-colors"
