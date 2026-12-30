@@ -380,7 +380,7 @@ export function CheckoutModal({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleInitialize} className="space-y-6">
+            <form onSubmit={handleInitialize} className="checkout-form space-y-6">
               {!paymentConfig.flutterwaveConfigured && (
                 <div className="flex items-start gap-2.5 rounded-sm border border-brand-accent/45 bg-brand-accent-soft p-3.5 text-xs text-body">
                   <AlertCircle className="h-4 w-4 text-brand-accent-dark shrink-0 mt-0.5" />
@@ -450,11 +450,13 @@ export function CheckoutModal({
               {/* Customer Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-body mb-1.5">
+                  <label htmlFor="checkout-name" className="block text-xs font-semibold text-body mb-1.5">
                     Full Name
                   </label>
                   <input
+                    id="checkout-name"
                     type="text"
+                    autoComplete="name"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -463,11 +465,13 @@ export function CheckoutModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-body mb-1.5">
+                  <label htmlFor="checkout-email" className="block text-xs font-semibold text-body mb-1.5">
                     {hasDigital ? 'Email for Receipt & PDF Delivery' : 'Email for Order Receipt'}
                   </label>
                   <input
+                    id="checkout-email"
                     type="email"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -478,11 +482,13 @@ export function CheckoutModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-body mb-1.5">
+                <label htmlFor="checkout-phone" className="block text-xs font-semibold text-body mb-1.5">
                   Phone Number (MTN / Airtel / WhatsApp){hasHardCopy ? ' *' : ''}
                 </label>
                 <input
+                  id="checkout-phone"
                   type="tel"
+                  autoComplete="tel"
                   required={hasHardCopy}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -558,11 +564,13 @@ export function CheckoutModal({
                   {deliveryMethod === 'delivery' && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-body mb-1">
+                        <label htmlFor="checkout-address" className="block text-xs font-semibold text-body mb-1">
                           Delivery Address / Landmark *
                         </label>
                         <input
+                          id="checkout-address"
                           type="text"
+                          autoComplete="street-address"
                           required
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -571,11 +579,13 @@ export function CheckoutModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-body mb-1">
+                        <label htmlFor="checkout-city" className="block text-xs font-semibold text-body mb-1">
                           City / Town
                         </label>
                         <input
+                          id="checkout-city"
                           type="text"
+                          autoComplete="address-level2"
                           value={deliveryCity}
                           onChange={(e) => setDeliveryCity(e.target.value)}
                           placeholder="Kampala"
@@ -586,10 +596,11 @@ export function CheckoutModal({
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-body mb-1">
+                    <label htmlFor="checkout-notes" className="block text-xs font-semibold text-body mb-1">
                       Delivery / Pickup Notes <span className="font-normal text-muted">(Optional)</span>
                     </label>
                     <input
+                      id="checkout-notes"
                       type="text"
                       value={deliveryNotes}
                       onChange={(e) => setDeliveryNotes(e.target.value)}
@@ -664,7 +675,7 @@ export function CheckoutModal({
               </div>
 
               {error && (
-                <div className="flex items-center gap-2 rounded-sm bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">
+                <div role="alert" className="flex items-center gap-2 rounded-sm bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
