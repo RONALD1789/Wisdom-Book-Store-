@@ -1419,6 +1419,7 @@ async function startServer(): Promise<void> {
       customers: Array.from(customerMap.values()),
       downloadLogs: db.downloadLogs.slice(0, 100),
       settings: db.settings,
+      googleSheet: db.googleSheet || null,
       paymentConfig: {
         flutterwaveConfigured: isFlutterwaveConfigured(),
         webhookConfigured: isWebhookConfigured(),
@@ -1427,6 +1428,284 @@ async function startServer(): Promise<void> {
         allowTestMode: allowSandboxTestMode(),
       },
     });
+  });
+
+  // Admin Google Sheets Catalog Link & Batch Sync
+  app.put('/api/admin/google-sheet', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || body.googleSheet === null) {
+      db.googleSheet = null;
+      saveStore();
+      res.json({ googleSheet: null });
+      return;
+    }
+
+    const spreadsheetId = String(body.spreadsheetId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{10,120}$/.test(spreadsheetId)) {
+      res.status(400).json({ error: 'Invalid Google Spreadsheet ID.' });
+      return;
+    }
+    const title = String(body.title || 'Wisdom Book Store - Books Catalog').trim().slice(0, 180);
+    const sheetName = String(body.sheetName || 'Books').trim().slice(0, 100);
+    const rawUrl = String(body.url || '').trim();
+    const safeUrl = rawUrl.startsWith('https://docs.google.com/spreadsheets/')
+      ? rawUrl.slice(0, 500)
+      : `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+    const lastDirection =
+      body.lastDirection === 'push' ||
+      body.lastDirection === 'pull' ||
+      body.lastDirection === 'create'
+        ? body.lastDirection
+        : undefined;
+    const lastSyncedAt =
+      typeof body.lastSyncedAt === 'string' && !Number.isNaN(Date.parse(body.lastSyncedAt))
+        ? body.lastSyncedAt
+        : new Date().toISOString();
+
+    db.googleSheet = {
+      spreadsheetId,
+      title,
+      sheetName,
+      url: safeUrl,
+      lastSyncedAt,
+      lastDirection,
+    };
+    saveStore();
+    res.json({ googleSheet: db.googleSheet });
+  });
+
+  app.post('/api/admin/books/sync-from-sheet', requireAdmin, (req: AuthedRequest, res: Response) => {
+    try {
+      const db = getStore();
+      const rawUpdates = Array.isArray(req.body?.updates) ? req.body.updates : [];
+      const rawCreates = Array.isArray(req.body?.creates) ? req.body.creates : [];
+      const updatedBooks: Book[] = [];
+      const createdBooks: Book[] = [];
+      const skipped: string[] = [];
+      const nowIso = new Date().toISOString();
+
+      for (const item of rawUpdates.slice(0, 200)) {
+        if (!item || typeof item !== 'object') continue;
+        const u = item as Record<string, unknown>;
+        const id = String(u.id || '').trim();
+        const book = db.books.find((b) => b.id === id);
+        if (!book) {
+          skipped.push(`Book ID "${id}" was not found.`);
+          continue;
+        }
+        let changed = false;
+
+        if (u.title !== undefined) {
+          const t = String(u.title).trim().slice(0, 140);
+          if (t && t !== book.title) {
+            book.title = t;
+            changed = true;
+          }
+        }
+        if (u.subtitle !== undefined) {
+          const s = String(u.subtitle).trim().slice(0, 200) || undefined;
+          if (s !== book.subtitle) {
+            book.subtitle = s;
+            changed = true;
+          }
+        }
+        if (u.author !== undefined) {
+          const a = String(u.author).trim().slice(0, 120);
+          if (a && a !== book.author) {
+            book.author = a;
+            changed = true;
+          }
+        }
+        if (u.category !== undefined) {
+          const c = String(u.category).trim();
+          const matchedCat = db.categories.find((cat) => cat.toLowerCase() === c.toLowerCase());
+          if (matchedCat && matchedCat !== book.category) {
+            book.category = matchedCat as BookCategory;
+            changed = true;
+          }
+        }
+        if (u.priceUgx !== undefined) {
+          const p = Math.round(Number(u.priceUgx));
+          if (Number.isFinite(p) && p >= 1000 && p <= 100_000_000 && p !== book.priceUgx) {
+            book.priceUgx = p;
+            changed = true;
+          }
+        }
+        if (u.compareAtPriceUgx !== undefined) {
+          const nextCompare =
+            u.compareAtPriceUgx === null || u.compareAtPriceUgx === ''
+              ? null
+              : Math.round(Number(u.compareAtPriceUgx));
+          if (nextCompare === null) {
+            if ((book.compareAtPriceUgx ?? null) !== null) {
+              book.compareAtPriceUgx = null;
+              changed = true;
+            }
+          } else if (
+            Number.isFinite(nextCompare) &&
+            nextCompare > 0 &&
+            nextCompare <= 100_000_000 &&
+            nextCompare !== book.compareAtPriceUgx
+          ) {
+            book.compareAtPriceUgx = nextCompare;
+            changed = true;
+          }
+        }
+        if (u.format === 'Digital PDF' || u.format === 'Print & PDF') {
+          if (u.format !== book.format) {
+            book.format = u.format;
+            changed = true;
+          }
+        }
+        if (u.pages !== undefined) {
+          const pg = Math.round(Number(u.pages));
+          if (Number.isFinite(pg) && pg >= 1 && pg <= 10_000 && pg !== book.pages) {
+            book.pages = pg;
+            changed = true;
+          }
+        }
+        if (u.language !== undefined) {
+          const lang = String(u.language).trim().slice(0, 40);
+          if (lang && lang !== book.language) {
+            book.language = lang;
+            changed = true;
+          }
+        }
+        if (u.isbn !== undefined) {
+          const isbn = String(u.isbn).trim().slice(0, 40) || undefined;
+          if (isbn !== book.isbn) {
+            book.isbn = isbn;
+            changed = true;
+          }
+        }
+        if (u.publishedYear !== undefined) {
+          const yr = Math.round(Number(u.publishedYear));
+          if (Number.isFinite(yr) && yr >= 1900 && yr <= 2035 && yr !== book.publishedYear) {
+            book.publishedYear = yr;
+            changed = true;
+          }
+        }
+        for (const flag of ['featured', 'bestseller', 'newArrival', 'isOwnPublication'] as const) {
+          if (typeof u[flag] === 'boolean' && u[flag] !== book[flag]) {
+            book[flag] = u[flag] as boolean;
+            changed = true;
+          }
+        }
+        if (u.summary !== undefined) {
+          const sm = String(u.summary).trim().slice(0, 800);
+          if (sm !== book.summary) {
+            book.summary = sm;
+            changed = true;
+          }
+        }
+        if (u.description !== undefined) {
+          const desc = String(u.description).trim().slice(0, 3000);
+          if (desc !== book.description) {
+            book.description = desc;
+            changed = true;
+          }
+        }
+        if (u.previewExcerpt !== undefined) {
+          const ex = String(u.previewExcerpt).trim().slice(0, 3000);
+          if (ex !== book.previewExcerpt) {
+            book.previewExcerpt = ex;
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          book.updatedAt = nowIso;
+          updatedBooks.push(book);
+        }
+      }
+
+      for (const item of rawCreates.slice(0, 50)) {
+        if (!item || typeof item !== 'object') continue;
+        const c = item as Record<string, unknown>;
+        const title = String(c.title || '').trim().slice(0, 140);
+        const author = String(c.author || '').trim().slice(0, 120);
+        const priceUgx = Math.round(Number(c.priceUgx));
+        if (!title || !author || !Number.isFinite(priceUgx) || priceUgx < 1000) {
+          skipped.push(`Skipped invalid new book row "${title || 'Untitled'}".`);
+          continue;
+        }
+        const rawCat = String(c.category || '').trim();
+        const category = (db.categories.find((cat) => cat.toLowerCase() === rawCat.toLowerCase()) ||
+          db.categories[0] ||
+          'Digital E-books') as BookCategory;
+        const slugBase = title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 40);
+        let id = `bk-${slugBase || 'book'}`;
+        if (db.books.some((b) => b.id === id)) {
+          id = `${id}-${crypto.randomBytes(2).toString('hex')}`;
+        }
+        const rawCompare =
+          c.compareAtPriceUgx === null || c.compareAtPriceUgx === '' || c.compareAtPriceUgx === undefined
+            ? null
+            : Math.round(Number(c.compareAtPriceUgx));
+        const newBook: Book = {
+          id,
+          title,
+          subtitle: c.subtitle ? String(c.subtitle).trim().slice(0, 200) || undefined : undefined,
+          author,
+          isOwnPublication: Boolean(c.isOwnPublication),
+          category,
+          description: String(c.description || c.summary || `${title} by ${author}.`).trim().slice(0, 3000),
+          summary: String(c.summary || `${title} by ${author}.`).trim().slice(0, 800),
+          previewExcerpt: String(c.previewExcerpt || '').trim().slice(0, 3000),
+          priceUgx,
+          compareAtPriceUgx:
+            rawCompare !== null && Number.isFinite(rawCompare) && rawCompare > 0 ? rawCompare : null,
+          format: c.format === 'Print & PDF' ? 'Print & PDF' : 'Digital PDF',
+          pages: Math.min(10_000, Math.max(1, Math.round(Number(c.pages) || 100))),
+          language: String(c.language || 'English').trim().slice(0, 40) || 'English',
+          isbn: c.isbn ? String(c.isbn).trim().slice(0, 40) || undefined : undefined,
+          publishedYear: Math.min(
+            2035,
+            Math.max(1900, Math.round(Number(c.publishedYear) || new Date().getFullYear()))
+          ),
+          coverUrl: '',
+          coverPalette: {
+            bg: '#0B1F3A',
+            accent: '#C6973F',
+            text: '#FFFFFF',
+            motif: 'book',
+          },
+          featured: Boolean(c.featured),
+          bestseller: Boolean(c.bestseller),
+          newArrival: c.newArrival !== undefined ? Boolean(c.newArrival) : true,
+          hasPdf: false,
+          downloadCount: 0,
+          rating: 0,
+          reviewCount: 0,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        db.books.push(newBook);
+        createdBooks.push(newBook);
+      }
+
+      if (db.googleSheet) {
+        db.googleSheet.lastSyncedAt = nowIso;
+        db.googleSheet.lastDirection = 'pull';
+      }
+
+      saveStore();
+      res.json({
+        updatedBooks,
+        createdBooks,
+        skipped,
+        books: db.books,
+        googleSheet: db.googleSheet || null,
+      });
+    } catch (err) {
+      console.error('Sync books from Google Sheet error:', err);
+      res.status(500).json({ error: 'Failed to apply spreadsheet changes.' });
+    }
   });
 
   // Create new book (with optional PDF & cover upload)

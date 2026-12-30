@@ -3,10 +3,10 @@
   "appId": "1:564223668519:web:c404ce230a261bad743902",
   "apiKey": "AIzaSyAe5ebfacYdOdsf30q28g1j5NGnTu0wYMw",
   "authDomain": "hallowed-watch-fmn89.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-8613cc50-1c45-4cb8-b66c-21f6e4e1c8d8",
   "storageBucket": "hallowed-watch-fmn89.firebasestorage.app",
   "messagingSenderId": "564223668519",
   "measurementId": "",
   "oAuthClientId": "564223668519-mcai68ij5v1hfhtbpbrab5p86fb2ji10.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "recaptchaSiteKey": "",
+  "firestoreDatabaseId": "ai-studio-8613cc50-1c45-4cb8-b66c-21f6e4e1c8d8"
 }

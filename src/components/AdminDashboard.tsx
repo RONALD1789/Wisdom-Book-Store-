@@ -44,6 +44,7 @@ import {
   syncSiteContentDoc,
 } from '../lib/firestoreSync.ts';
 import { BrandLogo } from './BrandLogo.tsx';
+import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
 import {
   type Book,
   type BookCategory,
@@ -51,6 +52,7 @@ import {
   type Coupon,
   type CustomerSummary,
   type DownloadLog,
+  type GoogleSheetConfig,
   type Order,
   type PaymentConfigStatus,
   type SiteContent,
@@ -79,6 +81,7 @@ interface AdminOverviewData {
   customers: CustomerSummary[];
   downloadLogs: DownloadLog[];
   settings: StoreSettings;
+  googleSheet?: GoogleSheetConfig | null;
   paymentConfig: PaymentConfigStatus;
 }
 
@@ -2361,7 +2364,23 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
 
       {/* Books & PDFs */}
       {tab === 'books' && data && (
-        <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
+        <div className="space-y-6">
+          <GoogleSheetsSyncPanel
+            user={user}
+            storeName={data.settings.storeName || 'Wisdom Book Store'}
+            books={data.books}
+            categories={data.categories}
+            googleSheet={data.googleSheet || null}
+            onSheetConfigChange={(nextSheet) => {
+              setData((prev) => (prev ? { ...prev, googleSheet: nextSheet } : prev));
+            }}
+            onBooksUpdated={async () => {
+              onCatalogMutated();
+              await loadOverview();
+            }}
+          />
+
+          <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
               <tr>
@@ -2448,6 +2467,7 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

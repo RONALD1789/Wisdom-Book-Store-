@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  type User,
+} from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -12,6 +18,7 @@ export const db = initializeFirestore(
   app,
   {
     experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: { timeoutSeconds: 30 },
     ignoreUndefinedProperties: true,
   },
   firebaseConfig.firestoreDatabaseId
@@ -19,6 +26,45 @@ export const db = initializeFirestore(
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Dedicated Google Sheets provider (least privilege, only triggered by admin)
+export const SHEETS_SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
+export const sheetsProvider = new GoogleAuthProvider();
+SHEETS_SCOPES.forEach((scope) => sheetsProvider.addScope(scope));
+sheetsProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Strictly in-memory cache for Google Sheets OAuth access token (never localStorage/sessionStorage)
+let cachedSheetsAccessToken: string | null = null;
+let isConnectingSheets = false;
+
+onAuthStateChanged(auth, (user: User | null) => {
+  if (!user && !isConnectingSheets) {
+    cachedSheetsAccessToken = null;
+  }
+});
+
+export function getSheetsAccessToken(): string | null {
+  return cachedSheetsAccessToken;
+}
+
+export function clearSheetsAccessToken(): void {
+  cachedSheetsAccessToken = null;
+}
+
+export async function connectGoogleSheets(): Promise<{ user: User; accessToken: string }> {
+  isConnectingSheets = true;
+  try {
+    const result = await signInWithPopup(auth, sheetsProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error('Could not obtain Google Sheets access. Please try again and allow spreadsheet access.');
+    }
+    cachedSheetsAccessToken = credential.accessToken;
+    return { user: result.user, accessToken: credential.accessToken };
+  } finally {
+    isConnectingSheets = false;
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

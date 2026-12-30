@@ -5,6 +5,7 @@ import type {
   Book,
   Coupon,
   DownloadLog,
+  GoogleSheetConfig,
   Order,
   SiteContent,
   StoreSettings,
@@ -43,6 +44,7 @@ export interface ServerDatabase {
   testimonials: Testimonial[];
   settings: StoreSettings;
   siteContent: SiteContent;
+  googleSheet?: GoogleSheetConfig | null;
 }
 
 const STORE_FILE = path.resolve(PRIVATE_STORAGE_DIR, 'store.json');
@@ -135,6 +137,12 @@ export async function initServerStore(): Promise<ServerDatabase> {
               ? parsed.siteContent.trustItems
               : DEFAULT_SITE_CONTENT.trustItems.map((it) => ({ ...it })),
         },
+        googleSheet:
+          parsed.googleSheet &&
+          typeof parsed.googleSheet.spreadsheetId === 'string' &&
+          parsed.googleSheet.spreadsheetId.trim()
+            ? parsed.googleSheet
+            : null,
       };
     } catch {
       dbCache = buildFreshDatabase();

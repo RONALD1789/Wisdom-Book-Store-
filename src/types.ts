@@ -218,3 +218,12 @@ export interface SiteContent {
   accentColor: string;
 }
 
+export interface GoogleSheetConfig {
+  spreadsheetId: string;
+  title: string;
+  sheetName: string;
+  url: string;
+  lastSyncedAt?: string;
+  lastDirection?: 'push' | 'pull' | 'create';
+}
+

@@ -134,6 +134,7 @@ service cloud.firestore {
           'announcementEnabled', 'announcementText', 'announcementCta',
           'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
           'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
+          'heroVideoUrl', 'heroVideoFit',
           'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
           'facebookUrl', 'instagramUrl', 'footerDescription',
           'footerPaymentLine', 'footerCopyright', 'updatedAt'
@@ -148,6 +149,8 @@ service cloud.firestore {
         && isValidOptionalString(data, 'heroSecondaryCta', 80)
         && isValidOptionalString(data, 'heroSearchPlaceholder', 120)
         && isValidOptionalString(data, 'heroImageUrl', 500)
+        && isValidOptionalString(data, 'heroVideoUrl', 500)
+        && (!('heroVideoFit' in data) || (data.heroVideoFit in ['auto', 'contain', 'cover']))
         && data.logoUrl is string && data.logoUrl.size() <= 500
         && data.primaryColor is string && data.primaryColor.size() <= 20
         && data.accentColor is string && data.accentColor.size() <= 20
@@ -250,6 +253,7 @@ service cloud.firestore {
         'announcementEnabled', 'announcementText', 'announcementCta',
         'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
         'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
+        'heroVideoUrl', 'heroVideoFit',
         'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
         'facebookUrl', 'instagramUrl', 'footerDescription',
         'footerPaymentLine', 'footerCopyright', 'updatedAt'
