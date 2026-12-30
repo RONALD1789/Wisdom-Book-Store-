@@ -597,3 +597,110 @@
     padding: 1rem 1.15rem;
   }
 }
+
+
+/* Catalogue and footer: consistent editorial finish across the full storefront */
+@layer components {
+  .catalog-page {
+    background:
+      radial-gradient(ellipse at 92% 0%, rgba(198, 151, 63, 0.055), transparent 28%),
+      linear-gradient(180deg, #fbfbfc 0%, #f5f6f8 100%);
+  }
+
+  .catalog-page__intro {
+    border-bottom-color: rgba(11, 31, 58, 0.14);
+  }
+
+  .catalog-page__intro h1 {
+    letter-spacing: -0.045em;
+  }
+
+  .catalog-page__toolbar input,
+  .catalog-page__toolbar select {
+    min-height: 44px;
+    border-radius: 7px;
+    box-shadow: 0 3px 12px -11px rgba(11, 31, 58, 0.4);
+  }
+
+  .catalog-page__toolbar input:focus,
+  .catalog-page__toolbar select:focus {
+    box-shadow: 0 0 0 3px rgba(198, 151, 63, 0.13);
+  }
+
+  .catalog-page [role="tablist"] {
+    scrollbar-width: none;
+  }
+
+  .catalog-page [role="tablist"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .catalog-page [role="tab"][aria-selected="true"] {
+    color: var(--brand-primary);
+  }
+
+  .catalog-page [role="group"] button {
+    transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .store-footer {
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 8% 0%, rgba(198, 151, 63, 0.12), transparent 34%),
+      linear-gradient(135deg, #07162b 0%, #0b1f3a 54%, #10294a 100%);
+  }
+
+  .store-footer::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(216, 175, 94, 0.78), transparent);
+    pointer-events: none;
+  }
+
+  .store-footer h3 {
+    letter-spacing: -0.025em;
+  }
+
+  .store-footer a,
+  .store-footer button {
+    transition: color 160ms ease, transform 160ms ease, border-color 160ms ease;
+  }
+
+  .store-footer a:focus-visible,
+  .store-footer button:focus-visible {
+    outline-offset: 4px;
+  }
+}
+
+@media (max-width: 640px) {
+  .catalog-page__intro {
+    padding-bottom: 1.5rem;
+  }
+
+  .catalog-page__toolbar {
+    gap: 0.65rem;
+  }
+
+  .catalog-page__toolbar > div:last-child {
+    width: 100%;
+  }
+
+  .catalog-page__toolbar select {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  .store-footer {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-page [role="group"] button,
+  .store-footer a,
+  .store-footer button {
+    transition: none;
+  }
+}
