@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
 import { hasHardCopyOption, isHardCopyInStock } from '../lib/edition.ts';
+import { getStaticFallbackMediaUrl } from '../lib/mediaUrl.ts';
 import {
   type Book,
   type BookCategory,
@@ -62,6 +63,8 @@ export function HomePage({
   const [heroSearch, setHeroSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [heroVideoSrc, setHeroVideoSrc] = useState(siteContent.heroVideoUrl || '');
+  const [triedStaticVideoFallback, setTriedStaticVideoFallback] = useState(false);
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
   const [videoMeta, setVideoMeta] = useState<{
     width: number;
@@ -95,10 +98,15 @@ export function HomePage({
   }, []);
 
   useEffect(() => {
+    setHeroVideoSrc(siteContent.heroVideoUrl || '');
+    setTriedStaticVideoFallback(false);
     setHeroVideoFailed(false);
     setVideoMeta(null);
+  }, [siteContent.heroVideoUrl]);
+
+  useEffect(() => {
     const video = heroVideoRef.current;
-    if (!video || !siteContent.heroVideoUrl) return;
+    if (!video || !heroVideoSrc) return;
     video.muted = true;
     void video.play().catch(() => {});
 
@@ -110,7 +118,7 @@ export function HomePage({
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [siteContent.heroVideoUrl]);
+  }, [heroVideoSrc]);
 
   const captureVideoFrameBackdrop = (video: HTMLVideoElement) => {
     const width = video.videoWidth || 0;
@@ -137,7 +145,7 @@ export function HomePage({
     }));
   };
 
-  const hasHeroVideo = !heroVideoFailed && Boolean(siteContent.heroVideoUrl);
+  const hasHeroVideo = !heroVideoFailed && Boolean(heroVideoSrc);
   const heroVideoFitPref = siteContent.heroVideoFit || 'auto';
   const videoRatio =
     videoMeta && videoMeta.width > 0 && videoMeta.height > 0
@@ -320,8 +328,8 @@ export function HomePage({
 
                   <video
                     ref={heroVideoRef}
-                    key={siteContent.heroVideoUrl}
-                    src={siteContent.heroVideoUrl}
+                    key={heroVideoSrc}
+                    src={heroVideoSrc}
                     poster={siteContent.heroImageUrl || undefined}
                     autoPlay
                     loop
@@ -345,7 +353,17 @@ export function HomePage({
                       e.currentTarget.currentTime = 0;
                       void e.currentTarget.play().catch(() => {});
                     }}
-                    onError={() => setHeroVideoFailed(true)}
+                    onError={() => {
+                      if (!triedStaticVideoFallback) {
+                        const staticUrl = getStaticFallbackMediaUrl(heroVideoSrc);
+                        if (staticUrl && staticUrl !== heroVideoSrc) {
+                          setTriedStaticVideoFallback(true);
+                          setHeroVideoSrc(staticUrl);
+                          return;
+                        }
+                      }
+                      setHeroVideoFailed(true);
+                    }}
                     className={
                       useContainVideo
                         ? isPortraitVideo

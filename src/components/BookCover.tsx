@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getStaticFallbackMediaUrl } from '../lib/mediaUrl.ts';
 import type { Book } from '../types.ts';
 
 interface BookCoverProps {
@@ -52,15 +53,36 @@ function renderMotif(motif: string, color: string) {
 }
 
 export function BookCover({ book, className = '' }: BookCoverProps) {
+  const [imgSrc, setImgSrc] = useState(book.coverUrl || '');
+  const [triedStaticFallback, setTriedStaticFallback] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [isNonPortrait, setIsNonPortrait] = useState(false);
 
-  if (book.coverUrl && !imgFailed) {
+  useEffect(() => {
+    setImgSrc(book.coverUrl || '');
+    setTriedStaticFallback(false);
+    setImgFailed(false);
+    setIsNonPortrait(false);
+  }, [book.coverUrl]);
+
+  const handleImgError = () => {
+    if (!triedStaticFallback) {
+      const staticUrl = getStaticFallbackMediaUrl(imgSrc);
+      if (staticUrl && staticUrl !== imgSrc) {
+        setTriedStaticFallback(true);
+        setImgSrc(staticUrl);
+        return;
+      }
+    }
+    setImgFailed(true);
+  };
+
+  if (imgSrc && !imgFailed) {
     return (
       <div className={`relative overflow-hidden bg-brand-primary ${className}`}>
         {isNonPortrait && (
           <img
-            src={book.coverUrl}
+            src={imgSrc}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
@@ -68,7 +90,7 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
           />
         )}
         <img
-          src={book.coverUrl}
+          src={imgSrc}
           alt={book.title}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
@@ -77,7 +99,7 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
               setIsNonPortrait(img.naturalWidth > img.naturalHeight * 0.9);
             }
           }}
-          onError={() => setImgFailed(true)}
+          onError={handleImgError}
           className={`relative z-10 h-full w-full transition-transform duration-500 ease-editorial group-hover:scale-[1.03] ${
             isNonPortrait ? 'object-contain p-2' : 'object-cover'
           }`}

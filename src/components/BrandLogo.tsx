@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getStaticFallbackMediaUrl } from '../lib/mediaUrl.ts';
 
 interface BrandLogoProps {
   variant?: 'light' | 'dark';
@@ -15,19 +16,35 @@ export function BrandLogo({
   accentColor,
   logoUrl = '',
 }: BrandLogoProps) {
+  const [imgSrc, setImgSrc] = useState(logoUrl);
+  const [triedStaticFallback, setTriedStaticFallback] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [isWideLogo, setIsWideLogo] = useState(false);
 
   useEffect(() => {
+    setImgSrc(logoUrl);
+    setTriedStaticFallback(false);
     setImgFailed(false);
     setIsWideLogo(false);
   }, [logoUrl]);
+
+  const handleImgError = () => {
+    if (!triedStaticFallback) {
+      const staticUrl = getStaticFallbackMediaUrl(imgSrc);
+      if (staticUrl && staticUrl !== imgSrc) {
+        setTriedStaticFallback(true);
+        setImgSrc(staticUrl);
+        return;
+      }
+    }
+    setImgFailed(true);
+  };
 
   const textColor = variant === 'light' ? 'text-on-dark' : 'text-heading';
   const strokeMain = variant === 'light' ? 'var(--text-on-dark)' : 'var(--text-heading)';
   const gold = accentColor || 'var(--brand-accent)';
 
-  const hasCustomLogo = Boolean(logoUrl && !imgFailed);
+  const hasCustomLogo = Boolean(imgSrc && !imgFailed);
 
   if (hasCustomLogo && isWideLogo) {
     return (
@@ -37,7 +54,7 @@ export function BrandLogo({
         }`}
       >
         <img
-          src={logoUrl}
+          src={imgSrc}
           alt={storeName}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
@@ -46,7 +63,7 @@ export function BrandLogo({
               setIsWideLogo(img.naturalWidth > img.naturalHeight * 1.25);
             }
           }}
-          onError={() => setImgFailed(true)}
+          onError={handleImgError}
           className={`${
             compact ? 'h-9 sm:h-10 max-w-[180px]' : 'h-11 sm:h-12 max-w-[220px]'
           } w-auto object-contain shrink-0`}
@@ -59,7 +76,7 @@ export function BrandLogo({
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0">
       {hasCustomLogo ? (
         <img
-          src={logoUrl}
+          src={imgSrc}
           alt={storeName}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
@@ -68,7 +85,7 @@ export function BrandLogo({
               setIsWideLogo(img.naturalWidth > img.naturalHeight * 1.25);
             }
           }}
-          onError={() => setImgFailed(true)}
+          onError={handleImgError}
           className={`${compact ? 'h-9 w-9' : 'h-10 w-10'} object-contain rounded-sm shrink-0`}
         />
       ) : (

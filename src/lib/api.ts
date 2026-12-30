@@ -24,7 +24,11 @@ export async function apiFetch<T>(
     headers,
   });
 
+  const contentType = (resp.headers.get('content-type') || '').toLowerCase();
   const text = await resp.text();
+  if (contentType.includes('text/html') || text.trimStart().startsWith('<!doctype') || text.trimStart().startsWith('<html')) {
+    throw new Error('Backend API is unavailable on this deployment.');
+  }
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;

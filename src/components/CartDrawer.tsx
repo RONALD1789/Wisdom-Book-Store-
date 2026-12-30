@@ -8,12 +8,13 @@ import {
   getEditionLabel,
   getEditionUnitPriceUgx,
 } from '../lib/edition.ts';
-import type { CartItem, CurrencyCode, OrderEdition } from '../types.ts';
+import type { CartItem, Coupon, CurrencyCode, OrderEdition } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 
 interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
+  offers?: Omit<Coupon, 'maxUses' | 'usedCount' | 'active'>[];
   currency: CurrencyCode;
   ugxPerUsd: number;
   hardCopyDeliveryFeeUgx?: number;
@@ -28,6 +29,7 @@ interface CartDrawerProps {
 export function CartDrawer({
   open,
   items,
+  offers = [],
   currency,
   ugxPerUsd,
   hardCopyDeliveryFeeUgx = 0,
@@ -84,8 +86,30 @@ export function CartDrawer({
       } else {
         onApplyCoupon({ code: res.code, discountUgx: res.discountUgx, message: res.message });
       }
-    } catch (err) {
-      setCouponError(err instanceof Error ? err.message : 'Unable to validate code.');
+    } catch {
+      const matched = offers.find((o) => o.code.toUpperCase() === code);
+      if (!matched) {
+        setCouponError('Promo code not found or inactive.');
+        onApplyCoupon(null);
+      } else if (Date.parse(matched.expiresAt) < Date.now()) {
+        setCouponError('This promo code has expired.');
+        onApplyCoupon(null);
+      } else if (subtotalUgx < matched.minOrderUgx) {
+        setCouponError(
+          `Minimum order of UGX ${matched.minOrderUgx.toLocaleString()} required for ${matched.code}.`
+        );
+        onApplyCoupon(null);
+      } else {
+        const computedDiscount =
+          matched.discountType === 'percent'
+            ? Math.round((subtotalUgx * Math.min(90, Math.max(1, matched.discountValue))) / 100)
+            : Math.min(subtotalUgx - 1000, Math.max(0, Math.round(matched.discountValue)));
+        onApplyCoupon({
+          code: matched.code,
+          discountUgx: Math.max(0, computedDiscount),
+          message: `${matched.title} applied (-UGX ${Math.max(0, computedDiscount).toLocaleString()}).`,
+        });
+      }
     } finally {
       setValidating(false);
     }

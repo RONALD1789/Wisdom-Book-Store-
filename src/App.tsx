@@ -19,7 +19,13 @@ import {
 } from './lib/currency.ts';
 import { auth, testConnection } from './lib/firebase.ts';
 import { getCartItemEdition, getEditionLabel } from './lib/edition.ts';
-import { applyBrandTheme, DEFAULT_BRAND_THEME } from './lib/theme.ts';
+import {
+  FALLBACK_SETTINGS,
+  FALLBACK_SITE_CONTENT,
+  loadCatalogFromFirestoreOrFallback,
+  type PublicCatalogPayload,
+} from './lib/catalogFallback.ts';
+import { applyBrandTheme } from './lib/theme.ts';
 import {
   BOOK_CATEGORIES,
   type Book,
@@ -53,65 +59,9 @@ const DEFAULT_RATE: ExchangeRateState = {
   updatedAt: new Date().toISOString(),
 };
 
-const DEFAULT_SETTINGS: StoreSettings = {
-  storeName: 'Wisdom Book Store',
-  mtnPhone: '0792335383',
-  airtelPhone: '0759140389',
-  supportEmail: 'wandyakaronald0@gmail.com',
-  location: 'Kampala, Uganda',
-  linkExpiryHours: 72,
-  maxDownloadsPerPurchase: 5,
-  fallbackUgxPerUsd: 3700,
-};
+const DEFAULT_SETTINGS: StoreSettings = FALLBACK_SETTINGS;
 
-const DEFAULT_SITE_CONTENT: SiteContent = {
-  announcementEnabled: false,
-  announcementText: 'New release discount — use code WISDOM15 to save 15% on orders above UGX 50,000.',
-  announcementCta: 'View Offers',
-  heroEyebrow: 'Kampala, Uganda · Serving Readers Worldwide',
-  heroTitle: 'Timeless Books for Faith, Growth, and Purpose',
-  heroSubtitle:
-    'Discover original publications and carefully chosen classics in Christian living, business, family, academics, and children’s storytelling — delivered instantly as protected PDFs.',
-  heroPrimaryCta: 'Shop Now',
-  heroSecondaryCta: 'Explore Books',
-  heroSearchPlaceholder: 'Search titles, authors, or topics...',
-  heroImageUrl: '/src/assets/images/hero_library_wisdom_1798473980321.jpg',
-  logoUrl: '',
-  trustItems: [
-    { title: 'Instant PDF Delivery', subtitle: 'Secure expiring link after payment' },
-    { title: 'MTN & Airtel Money', subtitle: 'Fast checkout across Uganda' },
-    { title: 'Visa & Mastercard', subtitle: 'Live UGX & USD conversion' },
-    { title: 'Verified Authors', subtitle: 'Original & curated editions' },
-  ],
-  featuredEyebrow: 'Featured & Bestsellers',
-  featuredTitle: 'Readers’ Most Trusted Editions',
-  categoriesEyebrow: 'Browse by Topic',
-  categoriesTitle: 'Explore Our Book Categories',
-  specialOfferEyebrow: 'Special Offer',
-  newArrivalsEyebrow: 'Freshly Released',
-  newArrivalsTitle: 'New Arrivals',
-  testimonialsEyebrow: 'Reader Voices',
-  testimonialsTitle: 'Trusted by Readers Across Uganda and the Diaspora',
-  catalogEyebrow: 'Book Catalog',
-  catalogTitle: 'All Books & Digital Editions',
-  offersEyebrow: 'Special Offers',
-  offersTitle: 'Current Discounts & Promotional Codes',
-  offersSubtitle:
-    'Apply any active promo code in your shopping bag — discounts are validated automatically on our server at checkout.',
-  footerDescription:
-    'Original publications and thoughtfully curated books for readers across Uganda and worldwide — with secure checkout and instant protected PDF delivery.',
-  footerPaymentLine: 'MTN Mobile Money · Airtel Money · Visa · Mastercard · Powered by Flutterwave',
-  footerCopyright: 'All rights reserved. Kampala, Uganda.',
-  whatsappUrl: 'https://wa.me/256792335383',
-  facebookUrl: '',
-  instagramUrl: '',
-  primaryColor: DEFAULT_BRAND_THEME.primaryColor,
-  accentColor: DEFAULT_BRAND_THEME.accentColor,
-  headingTextColor: DEFAULT_BRAND_THEME.headingTextColor,
-  bodyTextColor: DEFAULT_BRAND_THEME.bodyTextColor,
-  mutedTextColor: DEFAULT_BRAND_THEME.mutedTextColor,
-  heroTextColor: DEFAULT_BRAND_THEME.heroTextColor,
-};
+const DEFAULT_SITE_CONTENT: SiteContent = FALLBACK_SITE_CONTENT;
 
 const DEFAULT_PAYMENT_CONFIG: PaymentConfigStatus = {
   flutterwaveConfigured: false,
@@ -187,9 +137,7 @@ export default function App() {
   }, []);
 
   const loadCatalog = useCallback(async () => {
-    try {
-      setCatalogError('');
-      const res = await apiFetch<CatalogResponse>('/api/catalog');
+    const applyCatalog = (res: CatalogResponse | PublicCatalogPayload) => {
       setBooks(res.books || []);
       if (Array.isArray(res.categories) && res.categories.length > 0) {
         setCategories(res.categories);
@@ -205,8 +153,22 @@ export default function App() {
       }
       if (res.exchangeRate) setExchangeRate(res.exchangeRate);
       if (res.paymentConfig) setPaymentConfig(res.paymentConfig);
-    } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : 'Unable to load bookstore catalog.');
+    };
+
+    try {
+      setCatalogError('');
+      const res = await apiFetch<CatalogResponse>('/api/catalog');
+      if (!res || !Array.isArray(res.books)) {
+        throw new Error('Invalid catalog payload');
+      }
+      applyCatalog(res);
+    } catch {
+      try {
+        const fallback = await loadCatalogFromFirestoreOrFallback();
+        applyCatalog(fallback);
+      } catch (err) {
+        setCatalogError(err instanceof Error ? err.message : 'Unable to load bookstore catalog.');
+      }
     } finally {
       setCatalogLoading(false);
     }
@@ -500,6 +462,7 @@ export default function App() {
         <CartDrawer
           open={cartOpen}
           items={cart}
+          offers={offers}
           currency={currency}
           ugxPerUsd={exchangeRate.ugxPerUsd}
           hardCopyDeliveryFeeUgx={settings.hardCopyDeliveryFeeUgx || 0}
