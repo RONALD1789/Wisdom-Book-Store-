@@ -445,7 +445,7 @@ export function HomePage({
       </section>
 
       {/* Featured Collection */}
-      <section id="featured-editions" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <section id="featured-editions" className="featured-collection mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E5E8EE]">
           <div>
             <p className="text-xs font-semibold tracking-[0.06em] text-brand-accent-dark">
