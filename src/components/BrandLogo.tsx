@@ -12,7 +12,7 @@ export function BrandLogo({
   variant = 'dark',
   compact = false,
   storeName = 'Wisdom Book Store',
-  accentColor = '#C6973F',
+  accentColor,
   logoUrl = '',
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -23,9 +23,9 @@ export function BrandLogo({
     setIsWideLogo(false);
   }, [logoUrl]);
 
-  const textColor = variant === 'light' ? 'text-white' : 'text-[#0B1F3A]';
-  const strokeMain = variant === 'light' ? '#FFFFFF' : '#0B1F3A';
-  const gold = accentColor || '#C6973F';
+  const textColor = variant === 'light' ? 'text-on-dark' : 'text-heading';
+  const strokeMain = variant === 'light' ? 'var(--text-on-dark)' : 'var(--text-heading)';
+  const gold = accentColor || 'var(--brand-accent)';
 
   const hasCustomLogo = Boolean(logoUrl && !imgFailed);
 

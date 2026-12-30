@@ -139,8 +139,9 @@ service cloud.firestore {
           'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
           'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
           'heroVideoUrl', 'heroVideoFit',
-          'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
-          'facebookUrl', 'instagramUrl', 'footerDescription',
+          'logoUrl', 'primaryColor', 'accentColor',
+          'headingTextColor', 'bodyTextColor', 'mutedTextColor', 'heroTextColor',
+          'whatsappUrl', 'facebookUrl', 'instagramUrl', 'footerDescription',
           'footerPaymentLine', 'footerCopyright', 'updatedAt'
         ])
         && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
@@ -158,6 +159,10 @@ service cloud.firestore {
         && data.logoUrl is string && data.logoUrl.size() <= 500
         && data.primaryColor is string && data.primaryColor.size() <= 20
         && data.accentColor is string && data.accentColor.size() <= 20
+        && isValidOptionalString(data, 'headingTextColor', 20)
+        && isValidOptionalString(data, 'bodyTextColor', 20)
+        && isValidOptionalString(data, 'mutedTextColor', 20)
+        && isValidOptionalString(data, 'heroTextColor', 20)
         && isValidOptionalString(data, 'whatsappUrl', 300)
         && isValidOptionalString(data, 'facebookUrl', 300)
         && isValidOptionalString(data, 'instagramUrl', 300)
@@ -260,8 +265,9 @@ service cloud.firestore {
         'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta',
         'heroSecondaryCta', 'heroSearchPlaceholder', 'heroImageUrl',
         'heroVideoUrl', 'heroVideoFit',
-        'logoUrl', 'primaryColor', 'accentColor', 'whatsappUrl',
-        'facebookUrl', 'instagramUrl', 'footerDescription',
+        'logoUrl', 'primaryColor', 'accentColor',
+        'headingTextColor', 'bodyTextColor', 'mutedTextColor', 'heroTextColor',
+        'whatsappUrl', 'facebookUrl', 'instagramUrl', 'footerDescription',
         'footerPaymentLine', 'footerCopyright', 'updatedAt'
       ]) && isAdmin();
       allow delete: if isValidId(docId) && docId == 'main' && isAdmin();

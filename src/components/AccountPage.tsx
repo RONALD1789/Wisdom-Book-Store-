@@ -33,12 +33,10 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
   const [error, setError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
 
-  // Editable profile stored in Firestore users/{uid}/private/info
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Guest order lookup
   const [lookupRef, setLookupRef] = useState('');
   const [lookupEmail, setLookupEmail] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
@@ -65,7 +63,6 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
         setLoadingOrders(false);
       }
 
-      // Load Firestore private profile
       const profilePath = `users/${user.uid}/private/info`;
       try {
         const snap = await getDoc(doc(db, 'users', user.uid, 'private', 'info'));
@@ -81,9 +78,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
       }
     };
 
-    loadData().catch(() => {
-      // already handled gracefully
-    });
+    loadData().catch(() => {});
   }, [authReady, user]);
 
   const handleSignIn = async () => {
@@ -189,17 +184,17 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
     <div key={order.id} className="rounded-md border border-[#E6E9EF] bg-white p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F0F2F5] pb-4">
         <div>
-          <p className="font-mono text-sm font-semibold text-[#0B1F3A]">{order.txRef}</p>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="font-mono text-sm font-semibold text-heading">{order.txRef}</p>
+          <p className="mt-0.5 text-xs text-muted">
             {new Date(order.createdAt).toLocaleString()} · {order.status.toUpperCase()}
             {order.isTestOrder ? ' · Sandbox Test' : ''}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-sm font-bold text-[#0B1F3A] tabular-nums">
+          <p className="text-sm font-bold text-heading tabular-nums">
             {order.currency} {order.chargedAmount.toLocaleString()}
           </p>
-          <p className="text-xs text-[#64748B]">{order.items.length} title(s)</p>
+          <p className="text-xs text-muted">{order.items.length} title(s)</p>
         </div>
       </div>
 
@@ -219,12 +214,12 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm bg-[#F7F8FA] border border-[#E6E9EF] p-3.5"
             >
               <div>
-                <p className="font-serif text-lg font-semibold text-[#0B1F3A] leading-snug">
+                <p className="font-serif text-lg font-semibold text-heading leading-snug">
                   {item.title}
                 </p>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-muted">
                   {item.author} ·{' '}
-                  <span className={isHardCopy ? 'font-medium text-[#9E7426]' : ''}>
+                  <span className={isHardCopy ? 'font-medium text-brand-accent-dark' : ''}>
                     {isHardCopy ? 'Hard Copy (Printed)' : 'Digital PDF'}
                   </span>{' '}
                   × {item.quantity}
@@ -246,9 +241,9 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   {link && !expired && !maxedOut ? (
                     <a
                       href={link.downloadUrl}
-                      className="inline-flex items-center gap-1.5 rounded-sm bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-sm bg-brand-primary px-3.5 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover whitespace-nowrap"
                     >
-                      <Download className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                      <Download className="h-3.5 w-3.5 text-brand-accent-light" />
                       Download PDF
                     </a>
                   ) : (
@@ -256,7 +251,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                       type="button"
                       disabled={refreshingKey === key}
                       onClick={() => handleRefreshLink(order, item.bookId, isGuest)}
-                      className="inline-flex items-center gap-1.5 rounded-sm border border-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-white cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-brand-primary px-3.5 py-2 text-xs font-semibold text-heading hover:bg-white cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${refreshingKey === key ? 'animate-spin' : ''}`} />
                       Generate Fresh Link
@@ -266,7 +261,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
               )}
 
               {isHardCopy && (
-                <div className="text-xs text-[#526074] shrink-0 font-medium capitalize">
+                <div className="text-xs text-body shrink-0 font-medium capitalize">
                   {order.fulfillmentStatus && order.fulfillmentStatus !== 'not_required'
                     ? order.fulfillmentStatus.replace(/_/g, ' ')
                     : 'Pending'}
@@ -277,7 +272,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
         })}
       </div>
       {order.hasHardCopy && (
-        <p className="text-xs text-[#526074] pt-3 border-t border-[#F0F2F5]">
+        <p className="text-xs text-muted pt-3 border-t border-[#F0F2F5]">
           {order.deliveryMethod === 'pickup'
             ? 'Store pickup in Kampala, Uganda.'
             : `Delivery to ${order.deliveryAddress || 'provided address'}${order.deliveryCity ? `, ${order.deliveryCity}` : ''}.`}
@@ -291,8 +286,8 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 space-y-12">
       <div className="border-b border-[#E6E9EF] pb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold text-[#9E7426] tracking-wide">Reader Account</p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold text-[#0B1F3A]">
+          <p className="text-xs font-semibold text-brand-accent-dark tracking-wide">Reader Account</p>
+          <h1 className="mt-1 font-serif text-4xl font-semibold text-heading">
             My Library &amp; Order History
           </h1>
         </div>
@@ -300,7 +295,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
           <button
             type="button"
             onClick={handleSignOut}
-            className="inline-flex items-center gap-2 rounded-md border border-[#DCE1E8] bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-md border border-[#DCE1E8] bg-white px-4 py-2 text-xs font-semibold text-heading hover:bg-[#F8F9FB] cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
@@ -315,16 +310,15 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
         </div>
       )}
 
-      {/* Signed-in or Sign-in Card */}
       {!user ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className="rounded-md border border-[#E6E9EF] bg-white p-8 flex flex-col justify-between">
             <div>
-              <UserCheck className="h-8 w-8 text-[#9E7426]" />
-              <h2 className="mt-4 font-serif text-2xl font-semibold text-[#0B1F3A]">
+              <UserCheck className="h-8 w-8 text-brand-accent-dark" />
+              <h2 className="mt-4 font-serif text-2xl font-semibold text-heading">
                 Sign In to Your Reader Account
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#526074]">
+              <p className="mt-2 text-sm leading-relaxed text-body">
                 Access every book you have purchased, view your full order history, update your contact details, and re-download your PDFs anytime.
               </p>
             </div>
@@ -332,25 +326,24 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
               type="button"
               onClick={handleSignIn}
               disabled={authBusy}
-              className="mt-8 w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+              className="mt-8 w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-5 py-3 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
             >
               {authBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Continue with Google
             </button>
           </div>
 
-          {/* Guest Order Lookup */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-8">
-            <Search className="h-8 w-8 text-[#9E7426]" />
-            <h2 className="mt-4 font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <Search className="h-8 w-8 text-brand-accent-dark" />
+            <h2 className="mt-4 font-serif text-2xl font-semibold text-heading">
               Find a Guest Order
             </h2>
-            <p className="mt-2 text-sm text-[#526074]">
+            <p className="mt-2 text-sm text-body">
               Checked out as a guest? Enter your order reference and purchase email to retrieve your private PDF download links.
             </p>
             <form onSubmit={handleGuestLookup} className="mt-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Order Reference
                 </label>
                 <input
@@ -359,11 +352,11 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   value={lookupRef}
                   onChange={(e) => setLookupRef(e.target.value.toUpperCase())}
                   placeholder="e.g. WBS-M9K3X-A1B2C3"
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm font-mono text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm font-mono text-heading focus:outline-none focus:border-brand-primary"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Purchase Email
                 </label>
                 <input
@@ -372,14 +365,14 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   value={lookupEmail}
                   onChange={(e) => setLookupEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary"
                 />
               </div>
               {lookupError && <p className="text-xs text-red-600">{lookupError}</p>}
               <button
                 type="submit"
                 disabled={lookupBusy}
-                className="w-full rounded-md border border-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer disabled:opacity-60"
+                className="w-full rounded-md border border-brand-primary px-4 py-2.5 text-sm font-semibold text-heading hover:bg-[#F8F9FB] cursor-pointer disabled:opacity-60"
               >
                 {lookupBusy ? 'Searching...' : 'Retrieve Order & Downloads'}
               </button>
@@ -388,34 +381,33 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Profile Form */}
           <div className="lg:col-span-4">
             <form
               onSubmit={handleSaveProfile}
               className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4"
             >
-              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Account Details</h2>
+              <h2 className="font-serif text-2xl font-semibold text-heading">Account Details</h2>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Email</label>
+                <label className="block text-xs font-semibold text-body mb-1">Email</label>
                 <input
                   type="email"
                   disabled
                   value={user.email || ''}
-                  className="w-full rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-3 py-2 text-sm text-[#64748B]"
+                  className="w-full rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-3 py-2 text-sm text-muted"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Full Name</label>
+                <label className="block text-xs font-semibold text-body mb-1">Full Name</label>
                 <input
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading focus:outline-none focus:border-brand-primary"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Phone Number
                 </label>
                 <input
@@ -423,7 +415,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0792 335 383"
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A]"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading focus:outline-none focus:border-brand-primary"
                 />
               </div>
               {savedNotice && (
@@ -435,26 +427,25 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+                className="w-full rounded-md bg-brand-primary px-4 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
               >
                 {savingProfile ? 'Saving...' : 'Update Account'}
               </button>
             </form>
           </div>
 
-          {/* Orders List */}
           <div className="lg:col-span-8 space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Purchased Books &amp; Orders
             </h2>
             {loadingOrders ? (
-              <div className="rounded-md border border-[#E6E9EF] bg-white p-10 text-center text-sm text-[#64748B]">
+              <div className="rounded-md border border-[#E6E9EF] bg-white p-10 text-center text-sm text-muted">
                 Loading your library...
               </div>
             ) : orders.length === 0 ? (
               <div className="rounded-md border border-[#E6E9EF] bg-white p-10 text-center">
-                <p className="font-serif text-xl text-[#0B1F3A]">No purchases yet</p>
-                <p className="mt-1 text-sm text-[#64748B]">
+                <p className="font-serif text-xl text-heading">No purchases yet</p>
+                <p className="mt-1 text-sm text-muted">
                   When you complete a purchase, your protected PDF download links will appear here.
                 </p>
               </div>
@@ -467,7 +458,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
 
       {lookupOrder && !user && (
         <div className="space-y-3">
-          <h3 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Found Order</h3>
+          <h3 className="font-serif text-2xl font-semibold text-heading">Found Order</h3>
           {renderOrderCard(lookupOrder, true)}
         </div>
       )}

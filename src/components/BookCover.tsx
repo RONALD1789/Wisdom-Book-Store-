@@ -57,7 +57,7 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
 
   if (book.coverUrl && !imgFailed) {
     return (
-      <div className={`relative overflow-hidden bg-[#0B1F3A] ${className}`}>
+      <div className={`relative overflow-hidden bg-brand-primary ${className}`}>
         {isNonPortrait && (
           <img
             src={book.coverUrl}
@@ -90,9 +90,9 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
   }
 
   const palette = book.coverPalette || {
-    bg: '#0B1F3A',
-    accent: '#C6973F',
-    text: '#FFFFFF',
+    bg: 'var(--brand-primary)',
+    accent: 'var(--brand-accent)',
+    text: 'var(--text-on-dark)',
     motif: 'book',
   };
 

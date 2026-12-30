@@ -54,6 +54,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   instagramUrl: '',
   primaryColor: '#0B1F3A',
   accentColor: '#C6973F',
+  headingTextColor: '#0B1F3A',
+  bodyTextColor: '#334155',
+  mutedTextColor: '#64748B',
+  heroTextColor: '#FFFFFF',
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {

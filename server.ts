@@ -2885,13 +2885,20 @@ async function startServer(): Promise<void> {
           }
         }
 
-        if (body.primaryColor !== undefined) {
-          const c = String(body.primaryColor).trim();
-          if (isHexColor(c)) sc.primaryColor = c;
-        }
-        if (body.accentColor !== undefined) {
-          const c = String(body.accentColor).trim();
-          if (isHexColor(c)) sc.accentColor = c;
+        for (const colorField of [
+          'primaryColor',
+          'accentColor',
+          'headingTextColor',
+          'bodyTextColor',
+          'mutedTextColor',
+          'heroTextColor',
+        ] as const) {
+          if (body[colorField] !== undefined) {
+            const c = String(body[colorField]).trim();
+            if (isHexColor(c)) {
+              sc[colorField] = c.toUpperCase();
+            }
+          }
         }
 
         if (body.heroVideoFit !== undefined) {

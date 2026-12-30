@@ -94,14 +94,14 @@ export function CatalogPage({
         {/* Editorial Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#DCE1E8] pb-9">
           <div className="max-w-2xl">
-            <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9E7426]">
-              <span className="h-px w-8 bg-[#C6973F]" aria-hidden="true" />
+            <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-accent-dark">
+              <span className="h-px w-8 bg-brand-accent" aria-hidden="true" />
               <span>{siteContent.catalogEyebrow}</span>
             </div>
-            <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-semibold text-[#0B1F3A] leading-[1.08] tracking-[-0.015em] text-balance">
+            <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-semibold text-heading leading-[1.08] tracking-[-0.015em] text-balance">
               {selectedCategory === 'All' ? siteContent.catalogTitle : selectedCategory}
             </h1>
-            <p className="mt-3 text-sm text-[#526074] tabular-nums">
+            <p className="mt-3 text-sm text-muted tabular-nums">
               Showing {filtered.length} of {books.length}{' '}
               {books.length === 1 ? 'edition' : 'editions'} · {hardCopyCount} hard copy in stock · 1 USD ≈ UGX{' '}
               {exchangeRate.ugxPerUsd.toLocaleString()}
@@ -120,8 +120,8 @@ export function CatalogPage({
                 onClick={() => onCurrencyChange(code)}
                 className={`px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] rounded-[2px] transition-colors cursor-pointer ${
                   currency === code
-                    ? 'bg-[#0B1F3A] text-white'
-                    : 'text-[#526074] hover:text-[#0B1F3A]'
+                    ? 'bg-brand-primary text-on-dark'
+                    : 'text-body hover:text-heading'
                 }`}
               >
                 {code}
@@ -133,19 +133,19 @@ export function CatalogPage({
         {/* Search & Filter Toolbar */}
         <div className="mt-7 flex flex-col lg:flex-row gap-3.5">
           <div className="relative flex-1">
-            <Search className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search by title, author, topic, or keyword..."
-              className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-10 pr-9 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A] transition-colors"
+              className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-10 pr-9 py-2.5 text-sm text-heading placeholder:text-muted/70 focus:outline-none focus:border-brand-primary transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0B1F3A] cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted/70 hover:text-heading cursor-pointer"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -157,7 +157,7 @@ export function CatalogPage({
             <select
               value={sourceFilter}
               onChange={(e) => onSourceChange(e.target.value as 'all' | 'original' | 'curated')}
-              className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A] transition-colors"
+              className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary transition-colors"
             >
               <option value="all">All Publishers</option>
               <option value="original">Wisdom Originals</option>
@@ -167,7 +167,7 @@ export function CatalogPage({
             <select
               value={sortBy}
               onChange={(e) => onSortChange(e.target.value as CatalogSort)}
-              className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:outline-none focus:border-[#0B1F3A] transition-colors"
+              className="rounded-sm border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary transition-colors"
             >
               <option value="featured">Sort: Featured</option>
               <option value="top_rated">Sort: Top Rated</option>
@@ -198,8 +198,8 @@ export function CatalogPage({
                 onClick={() => onFormatChange(opt.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-[5px] whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                   formatFilter === opt.id
-                    ? 'bg-white text-[#0B1F3A] font-semibold shadow-xs'
-                    : 'text-[#526074] hover:text-[#0B1F3A]'
+                    ? 'bg-white text-heading font-semibold shadow-xs'
+                    : 'text-body hover:text-heading'
                 }`}
               >
                 {opt.label}
@@ -216,7 +216,7 @@ export function CatalogPage({
                 onSourceChange('all');
                 onFormatChange('all');
               }}
-              className="text-xs font-semibold text-[#9E7426] hover:text-[#0B1F3A] underline underline-offset-4 cursor-pointer"
+              className="text-xs font-semibold text-brand-accent-dark hover:text-heading underline underline-offset-4 cursor-pointer"
             >
               Clear all filters
             </button>
@@ -240,14 +240,14 @@ export function CatalogPage({
                 onClick={() => onCategoryChange(cat)}
                 className={`relative pb-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
-                    ? 'text-[#0B1F3A] font-semibold'
-                    : 'text-[#64748B] hover:text-[#0B1F3A]'
+                    ? 'text-heading font-semibold'
+                    : 'text-muted hover:text-heading'
                 }`}
               >
                 {cat}
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-[#C6973F] transition-transform duration-300 ease-editorial origin-left ${
+                  className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-brand-accent transition-transform duration-300 ease-editorial origin-left ${
                     active ? 'scale-x-100' : 'scale-x-0'
                   }`}
                 />
@@ -259,12 +259,12 @@ export function CatalogPage({
         {/* Book Grid */}
         {filtered.length === 0 ? (
           <div className="mt-14 rounded-sm border border-[#E6E9EF] bg-white py-20 text-center px-6">
-            <p className="font-serif text-3xl text-[#0B1F3A]">
+            <p className="font-serif text-3xl text-heading">
               {formatFilter === 'hard_copy' && books.length > 0 && hardCopyCount === 0
                 ? 'No printed hard copies in stock yet'
                 : 'No editions matched your filters'}
             </p>
-            <p className="mt-2.5 text-sm text-[#64748B] max-w-md mx-auto">
+            <p className="mt-2.5 text-sm text-muted max-w-md mx-auto">
               {formatFilter === 'hard_copy' && books.length > 0 && hardCopyCount === 0
                 ? 'All current titles are available for instant Digital PDF download while print editions are being prepared.'
                 : 'Try clearing your search query or choosing a different department above.'}
@@ -277,7 +277,7 @@ export function CatalogPage({
                 onSourceChange('all');
                 onFormatChange('all');
               }}
-              className="mt-7 rounded-sm bg-[#0B1F3A] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] transition-colors cursor-pointer"
+              className="mt-7 rounded-sm bg-brand-primary px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-on-dark hover:bg-brand-primary-hover transition-colors cursor-pointer"
             >
               View All Editions
             </button>

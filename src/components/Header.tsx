@@ -30,7 +30,7 @@ export function Header({
   onOpenCart,
   onSearchSubmit,
   storeName = 'Wisdom Book Store',
-  accentColor = '#C6973F',
+  accentColor,
   logoUrl = '',
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -51,7 +51,7 @@ export function Header({
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] focus-visible:ring-offset-2 rounded-sm shrink-0"
+          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 rounded-sm shrink-0"
           aria-label={`${storeName} home`}
         >
           <BrandLogo
@@ -72,18 +72,17 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`group relative py-1 text-[13.5px] font-medium tracking-[0.01em] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:text-[#0B1F3A] ${
+                className={`group relative py-1 text-[13.5px] font-medium tracking-[0.01em] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:text-heading ${
                   active
-                    ? 'text-[#0B1F3A] font-semibold'
-                    : 'text-[#526074] hover:text-[#0B1F3A]'
+                    ? 'text-heading font-semibold'
+                    : 'text-body hover:text-heading'
                 }`}
               >
                 {item.label}
                 <span
-                  className={`absolute inset-x-0 -bottom-[24px] h-[2px] transition-transform duration-200 ease-editorial origin-left ${
+                  className={`absolute inset-x-0 -bottom-[24px] h-[2px] bg-brand-accent transition-transform duration-200 ease-editorial origin-left ${
                     active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100 opacity-40'
                   }`}
-                  style={{ backgroundColor: accentColor || '#C6973F' }}
                 />
               </button>
             );
@@ -101,8 +100,8 @@ export function Header({
               }}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-md border transition-colors cursor-pointer ${
                 searchOpen
-                  ? 'border-[#0B1F3A] bg-[#F7F8FA] text-[#0B1F3A]'
-                  : 'border-[#E2E6EC] text-[#526074] hover:text-[#0B1F3A] hover:bg-[#F7F8FA]'
+                  ? 'border-brand-primary bg-[#F7F8FA] text-heading'
+                  : 'border-[#E2E6EC] text-body hover:text-heading hover:bg-[#F7F8FA]'
               }`}
               aria-label="Search books"
               aria-expanded={searchOpen}
@@ -114,10 +113,10 @@ export function Header({
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-[#0B1F3A] px-4 text-xs font-semibold tracking-[0.01em] text-white whitespace-nowrap shrink-0 transition-all duration-150 hover:bg-[#132D52] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F] focus-visible:ring-offset-2"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-primary px-4 text-xs font-semibold tracking-[0.01em] text-on-dark whitespace-nowrap shrink-0 transition-all duration-150 hover:bg-brand-primary-hover active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
             aria-label={`Open shopping bag with ${cartCount} items`}
           >
-            <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
+            <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
             <span className="tabular-nums">Bag ({cartCount})</span>
           </button>
 
@@ -127,7 +126,7 @@ export function Header({
               setMobileOpen((v) => !v);
               setSearchOpen(false);
             }}
-            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md border border-[#E2E6EC] text-heading hover:bg-[#F7F8FA] transition-colors cursor-pointer"
             aria-label="Toggle menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -146,19 +145,19 @@ export function Header({
             className="mx-auto flex max-w-3xl items-center gap-2.5 px-4 sm:px-6 py-3"
           >
             <div className="relative flex-1">
-              <Search className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 autoFocus
                 value={headerQuery}
                 onChange={(e) => setHeaderQuery(e.target.value)}
                 placeholder="Search titles, authors, or topics..."
-                className="w-full rounded-md border border-[#DCE1E8] bg-white pl-10 pr-3 py-2 text-sm text-[#0B1F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A]"
+                className="w-full rounded-md border border-[#DCE1E8] bg-white pl-10 pr-3 py-2 text-sm text-heading placeholder:text-muted/70 focus:outline-none focus:border-brand-primary"
               />
             </div>
             <button
               type="submit"
-              className="rounded-md bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-md bg-brand-primary px-5 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover whitespace-nowrap shrink-0 cursor-pointer"
             >
               Search
             </button>
@@ -180,8 +179,8 @@ export function Header({
                 onClick={() => handleNav(item.id)}
                 className={`w-full text-left px-4 py-3 rounded-md text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-[#F6EEDB]/75 text-[#0B1F3A] font-semibold'
-                    : 'text-[#526074] hover:bg-[#F7F8FA] hover:text-[#0B1F3A]'
+                    ? 'bg-brand-accent-soft text-heading font-semibold'
+                    : 'text-body hover:bg-[#F7F8FA] hover:text-heading'
                 }`}
               >
                 {item.label}

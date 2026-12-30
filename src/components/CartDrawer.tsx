@@ -98,15 +98,15 @@ export function CartDrawer({
       aria-modal="true"
       aria-label="Shopping bag"
     >
-      <div className="fixed inset-0 bg-[#071528]/65 backdrop-blur-xs" onClick={onClose} />
+      <div className="fixed inset-0 bg-brand-primary-deep/65 backdrop-blur-xs" onClick={onClose} />
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-5">
           <div className="flex items-baseline gap-2.5">
-            <ShoppingBag className="h-4 w-4 text-[#9E7426] self-center" />
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Your Bag</h2>
+            <ShoppingBag className="h-4 w-4 text-brand-accent-dark self-center" />
+            <h2 className="font-serif text-2xl font-semibold text-heading">Your Bag</h2>
             {itemCount > 0 && (
-              <span className="font-mono text-xs text-[#64748B] tabular-nums">
+              <span className="font-mono text-xs text-muted tabular-nums">
                 ({itemCount})
               </span>
             )}
@@ -114,7 +114,7 @@ export function CartDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-[#526074] hover:bg-[#F7F8FA] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-muted hover:bg-[#F7F8FA] hover:text-heading transition-colors cursor-pointer"
             aria-label="Close bag"
           >
             <X className="h-4 w-4" />
@@ -125,19 +125,19 @@ export function CartDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center py-12">
-              <div className="h-14 w-14 rounded-sm bg-[#F1F2F4] flex items-center justify-center text-[#94A3B8]">
+              <div className="h-14 w-14 rounded-sm bg-[#F1F2F4] flex items-center justify-center text-muted/70">
                 <ShoppingBag className="h-6 w-6 stroke-[1.5]" />
               </div>
-              <p className="mt-5 font-serif text-2xl font-semibold text-[#0B1F3A]">
+              <p className="mt-5 font-serif text-2xl font-semibold text-heading">
                 Your bag is empty
               </p>
-              <p className="mt-2 text-sm text-[#64748B] max-w-xs leading-relaxed">
+              <p className="mt-2 text-sm text-muted max-w-xs leading-relaxed">
                 Explore our original publications available in Digital PDF and printed Hard Copy editions.
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-7 rounded-sm bg-[#0B1F3A] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] transition-colors cursor-pointer"
+                className="mt-7 rounded-sm bg-brand-primary px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-on-dark hover:bg-brand-primary-hover transition-colors cursor-pointer"
               >
                 Continue Browsing
               </button>
@@ -164,21 +164,21 @@ export function CartDrawer({
                     </div>
                     <div className="flex flex-1 flex-col min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-serif text-[17px] font-semibold text-[#0B1F3A] leading-snug line-clamp-2">
+                        <h3 className="font-serif text-[17px] font-semibold text-heading leading-snug line-clamp-2">
                           {item.book.title}
                         </h3>
                         <button
                           type="button"
                           onClick={() => onRemove(item.book.id, edition)}
-                          className="text-[#94A3B8] hover:text-red-600 transition-colors cursor-pointer shrink-0 p-1"
+                          className="text-muted/60 hover:text-red-600 transition-colors cursor-pointer shrink-0 p-1"
                           aria-label={`Remove ${item.book.title}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#64748B] truncate">
+                      <p className="mt-0.5 text-xs text-muted truncate">
                         {item.book.author} ·{' '}
-                        <span className={edition === 'hard_copy' ? 'font-medium text-[#9E7426]' : ''}>
+                        <span className={edition === 'hard_copy' ? 'font-medium text-brand-accent-dark' : ''}>
                           {getEditionLabel(edition)}
                         </span>
                       </p>
@@ -187,25 +187,25 @@ export function CartDrawer({
                           <button
                             type="button"
                             onClick={() => onUpdateQty(item.book.id, item.quantity - 1, edition)}
-                            className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+                            className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] transition-colors cursor-pointer"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
-                          <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums text-[#0B1F3A]">
+                          <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums text-heading">
                             {item.quantity}
                           </span>
                           <button
                             type="button"
                             disabled={item.quantity >= maxStock}
                             onClick={() => onUpdateQty(item.book.id, item.quantity + 1, edition)}
-                            className="h-7 w-7 flex items-center justify-center text-[#0B1F3A] hover:bg-[#F7F8FA] disabled:opacity-40 transition-colors cursor-pointer"
+                            className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] disabled:opacity-40 transition-colors cursor-pointer"
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
-                        <span className="font-mono text-sm font-semibold text-[#0B1F3A] tabular-nums">
+                        <span className="font-mono text-sm font-semibold text-heading tabular-nums">
                           {formatMoney(unitPriceUgx * item.quantity, currency, ugxPerUsd)}
                         </span>
                       </div>
@@ -220,24 +220,23 @@ export function CartDrawer({
         {/* Summary & Checkout */}
         {items.length > 0 && (
           <div className="border-t border-[#E6E9EF] bg-[#F7F8FA] px-6 py-5 space-y-4">
-            {/* Promo Code */}
             <div>
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Tag className="h-3.5 w-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Tag className="h-3.5 w-3.5 text-muted/70 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                     placeholder="Promo code (e.g. WISDOM15)"
-                    className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 font-mono text-xs text-[#0B1F3A] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0B1F3A] transition-colors"
+                    className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 font-mono text-xs text-heading placeholder:font-sans placeholder:text-muted/70 focus:outline-none focus:border-brand-primary transition-colors"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleApplyCoupon}
                   disabled={validating}
-                  className="rounded-sm border border-[#0B1F3A] bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                  className="rounded-sm border border-brand-primary bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-heading hover:bg-brand-primary hover:text-on-dark disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {validating ? 'Checking...' : 'Apply'}
                 </button>
@@ -261,7 +260,7 @@ export function CartDrawer({
             </div>
 
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between text-[#526074]">
+              <div className="flex justify-between text-body">
                 <span>Subtotal</span>
                 <span className="font-mono tabular-nums">
                   {formatMoney(subtotalUgx, currency, ugxPerUsd)}
@@ -276,7 +275,7 @@ export function CartDrawer({
                 </div>
               )}
               {hasHardCopy && (
-                <div className="flex justify-between text-xs text-[#64748B]">
+                <div className="flex justify-between text-xs text-muted">
                   <span>Hard copy delivery</span>
                   <span className="tabular-nums">
                     {hardCopyDeliveryFeeUgx > 0
@@ -285,7 +284,7 @@ export function CartDrawer({
                   </span>
                 </div>
               )}
-              <div className="flex justify-between pt-3 border-t border-[#DCE1E8] text-base font-semibold text-[#0B1F3A]">
+              <div className="flex justify-between pt-3 border-t border-[#DCE1E8] text-base font-semibold text-heading">
                 <span>Estimated Total</span>
                 <span className="font-mono font-bold tabular-nums">
                   {formatMoney(totalUgx, currency, ugxPerUsd)}
@@ -296,11 +295,11 @@ export function CartDrawer({
             <button
               type="button"
               onClick={onCheckout}
-              className="w-full rounded-sm bg-[#0B1F3A] px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#132D52] active:scale-[0.99] transition-all cursor-pointer"
+              className="w-full rounded-sm bg-brand-primary px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-on-dark hover:bg-brand-primary-hover active:scale-[0.99] transition-all cursor-pointer"
             >
               Proceed to Secure Checkout
             </button>
-            <p className="text-center text-[11px] text-[#64748B] tracking-[0.01em]">
+            <p className="text-center text-[11px] text-muted tracking-[0.01em]">
               MTN MoMo · Airtel Money · Visa · Mastercard
             </p>
           </div>

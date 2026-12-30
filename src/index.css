@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+:root {
+  --brand-primary: #0B1F3A;
+  --brand-accent: #C6973F;
+  --text-heading: #0B1F3A;
+  --text-body: #334155;
+  --text-muted: #64748B;
+  --text-on-dark: #FFFFFF;
+
+  --brand-primary-deep: color-mix(in srgb, var(--brand-primary) 72%, #000000);
+  --brand-primary-hover: color-mix(in srgb, var(--brand-primary) 86%, #FFFFFF);
+  --brand-primary-soft: color-mix(in srgb, var(--brand-primary) 74%, #FFFFFF);
+  --brand-primary-tint: color-mix(in srgb, var(--brand-primary) 6%, #FFFFFF);
+
+  --brand-accent-deep: color-mix(in srgb, var(--brand-accent) 68%, #000000);
+  --brand-accent-dark: color-mix(in srgb, var(--brand-accent) 80%, #000000);
+  --brand-accent-light: color-mix(in srgb, var(--brand-accent) 78%, #FFFFFF);
+  --brand-accent-soft: color-mix(in srgb, var(--brand-accent) 14%, #FFFFFF);
+}
+
 @theme {
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -19,19 +38,38 @@
   --color-surface: #FFFFFF;
 }
 
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-deep: var(--brand-primary-deep);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-primary-soft: var(--brand-primary-soft);
+  --color-brand-primary-tint: var(--brand-primary-tint);
+
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-deep: var(--brand-accent-deep);
+  --color-brand-accent-dark: var(--brand-accent-dark);
+  --color-brand-accent-light: var(--brand-accent-light);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+
+  --color-heading: var(--text-heading);
+  --color-body: var(--text-body);
+  --color-muted: var(--text-muted);
+  --color-on-dark: var(--text-on-dark);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     background-color: #F7F8FA;
-    color: #0B1F3A;
+    color: var(--text-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     background-color: #F7F8FA;
-    color: #0B1F3A;
+    color: var(--text-body);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -47,15 +85,15 @@
 /* Realistic book cover depth (clothbound edition shadow) */
 .book-edition-shadow {
   box-shadow:
-    0 20px 36px -14px rgba(11, 31, 58, 0.28),
-    0 6px 14px -6px rgba(11, 31, 58, 0.16),
+    0 20px 36px -14px color-mix(in srgb, var(--brand-primary) 28%, transparent),
+    0 6px 14px -6px color-mix(in srgb, var(--brand-primary) 16%, transparent),
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .book-edition-shadow-lg {
   box-shadow:
-    0 28px 52px -16px rgba(11, 31, 58, 0.34),
-    0 10px 22px -10px rgba(11, 31, 58, 0.2),
+    0 28px 52px -16px color-mix(in srgb, var(--brand-primary) 34%, transparent),
+    0 10px 22px -10px color-mix(in srgb, var(--brand-primary) 20%, transparent),
     inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
@@ -66,7 +104,7 @@
 
 /* Subtle paper grain background texture using pure CSS radial dots */
 .bg-archival-grid {
-  background-image: radial-gradient(rgba(11, 31, 58, 0.045) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--brand-primary) 5%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 

@@ -19,6 +19,7 @@ import {
 } from './lib/currency.ts';
 import { auth, testConnection } from './lib/firebase.ts';
 import { getCartItemEdition, getEditionLabel } from './lib/edition.ts';
+import { applyBrandTheme, DEFAULT_BRAND_THEME } from './lib/theme.ts';
 import {
   BOOK_CATEGORIES,
   type Book,
@@ -104,8 +105,12 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
   whatsappUrl: 'https://wa.me/256792335383',
   facebookUrl: '',
   instagramUrl: '',
-  primaryColor: '#0B1F3A',
-  accentColor: '#C6973F',
+  primaryColor: DEFAULT_BRAND_THEME.primaryColor,
+  accentColor: DEFAULT_BRAND_THEME.accentColor,
+  headingTextColor: DEFAULT_BRAND_THEME.headingTextColor,
+  bodyTextColor: DEFAULT_BRAND_THEME.bodyTextColor,
+  mutedTextColor: DEFAULT_BRAND_THEME.mutedTextColor,
+  heroTextColor: DEFAULT_BRAND_THEME.heroTextColor,
 };
 
 const DEFAULT_PAYMENT_CONFIG: PaymentConfigStatus = {
@@ -206,6 +211,10 @@ export default function App() {
       setCatalogLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    applyBrandTheme(siteContent);
+  }, [siteContent]);
 
   useEffect(() => {
     loadCatalog().catch(() => {});
@@ -347,19 +356,15 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#0B1F3A]">
+      <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-body">
         {!announcementDismissed && siteContent.announcementEnabled && siteContent.announcementText && (
-          <div
-            className="relative text-white text-[11px] sm:text-xs py-2 px-10 text-center flex items-center justify-center gap-3 min-h-[34px]"
-            style={{ backgroundColor: siteContent.primaryColor || '#0B1F3A' }}
-          >
-            <span className="tracking-[0.01em] text-white/90">{siteContent.announcementText}</span>
+          <div className="relative bg-brand-primary text-on-dark text-[11px] sm:text-xs py-2 px-10 text-center flex items-center justify-center gap-3 min-h-[34px]">
+            <span className="tracking-[0.01em] text-on-dark/90">{siteContent.announcementText}</span>
             {siteContent.announcementCta && (
               <button
                 type="button"
                 onClick={() => setPage('offers')}
-                className="font-semibold underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80"
-                style={{ color: siteContent.accentColor || '#D8AF5E' }}
+                className="font-semibold text-brand-accent-light underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80"
               >
                 {siteContent.announcementCta}
               </button>
@@ -368,7 +373,7 @@ export default function App() {
               type="button"
               onClick={() => setAnnouncementDismissed(true)}
               aria-label="Dismiss announcement"
-              className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-sm text-white/65 hover:text-white transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-sm text-on-dark/70 hover:text-on-dark transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -388,17 +393,17 @@ export default function App() {
 
         <main className="flex-1">
           {catalogLoading ? (
-            <div className="flex flex-col items-center justify-center py-32 text-sm text-[#64748B]">
-              <Loader2 className="h-7 w-7 animate-spin text-[#0B1F3A] mb-3" />
+            <div className="flex flex-col items-center justify-center py-32 text-sm text-muted">
+              <Loader2 className="h-7 w-7 animate-spin text-brand-primary mb-3" />
               Loading {settings.storeName}...
             </div>
           ) : catalogError ? (
             <div className="mx-auto max-w-lg px-4 py-24 text-center">
-              <p className="font-serif text-2xl text-[#0B1F3A]">{catalogError}</p>
+              <p className="font-serif text-2xl text-heading">{catalogError}</p>
               <button
                 type="button"
                 onClick={() => loadCatalog()}
-                className="mt-4 rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+                className="mt-4 rounded-md bg-brand-primary px-5 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
               >
                 Retry
               </button>
@@ -464,6 +469,7 @@ export default function App() {
               user={user}
               authReady={authReady}
               onCatalogMutated={() => loadCatalog()}
+              onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent)}
             />
           )}
         </main>
@@ -529,8 +535,8 @@ export default function App() {
         />
 
         {toast && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-sm bg-[#0B1F3A] px-5 py-3 text-xs font-medium text-white shadow-xl border border-[#C6973F]/45 tracking-[0.01em]">
-            <CheckCircle2 className="h-4 w-4 text-[#D8AF5E] shrink-0" />
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-sm bg-brand-primary px-5 py-3 text-xs font-medium text-on-dark shadow-xl border border-brand-accent/45 tracking-[0.01em]">
+            <CheckCircle2 className="h-4 w-4 text-brand-accent-light shrink-0" />
             <span>{toast}</span>
           </div>
         )}

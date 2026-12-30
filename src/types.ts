@@ -231,6 +231,10 @@ export interface SiteContent {
   instagramUrl: string;
   primaryColor: string;
   accentColor: string;
+  headingTextColor?: string;
+  bodyTextColor?: string;
+  mutedTextColor?: string;
+  heroTextColor?: string;
 }
 
 export interface GoogleSheetConfig {

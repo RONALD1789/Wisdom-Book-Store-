@@ -15,6 +15,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  RotateCcw,
   Settings,
   Tag,
   Trash2,
@@ -43,6 +44,12 @@ import {
   syncSettingsDoc,
   syncSiteContentDoc,
 } from '../lib/firestoreSync.ts';
+import {
+  DEFAULT_BRAND_THEME,
+  getContrastRatio,
+  resolveBrandTheme,
+  sanitizeHexColor,
+} from '../lib/theme.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
 import {
@@ -98,11 +105,114 @@ type AdminTab =
   | 'settings';
 
 const COLOR_PRESETS = [
-  { label: 'Classic Navy & Gold', primary: '#0B1F3A', accent: '#C6973F' },
-  { label: 'Royal Midnight & Amber', primary: '#0F172A', accent: '#D97706' },
-  { label: 'Deep Forest & Gold', primary: '#0E2A22', accent: '#C6973F' },
-  { label: 'Charcoal & Bronze', primary: '#1C1F26', accent: '#B88B4A' },
+  {
+    label: 'Classic Navy & Gold',
+    primary: '#0B1F3A',
+    accent: '#C6973F',
+    headingText: '#0B1F3A',
+    bodyText: '#334155',
+    mutedText: '#64748B',
+    heroText: '#FFFFFF',
+  },
+  {
+    label: 'Royal Midnight & Amber',
+    primary: '#0F172A',
+    accent: '#D97706',
+    headingText: '#0F172A',
+    bodyText: '#334155',
+    mutedText: '#64748B',
+    heroText: '#FFFFFF',
+  },
+  {
+    label: 'Deep Forest & Gold',
+    primary: '#0E2A22',
+    accent: '#C6973F',
+    headingText: '#0E2A22',
+    bodyText: '#2F3E38',
+    mutedText: '#5F7169',
+    heroText: '#FFFFFF',
+  },
+  {
+    label: 'Charcoal & Bronze',
+    primary: '#1C1F26',
+    accent: '#B88B4A',
+    headingText: '#1C1F26',
+    bodyText: '#374151',
+    mutedText: '#6B7280',
+    heroText: '#FFFFFF',
+  },
 ];
+
+interface ThemeColorFieldProps {
+  label: string;
+  description: string;
+  value: string;
+  fallback: string;
+  onChange: (hex: string) => void;
+}
+
+function ThemeColorField({ label, description, value, fallback, onChange }: ThemeColorFieldProps) {
+  const safeValue = sanitizeHexColor(value, fallback);
+  const [hexInput, setHexInput] = useState(safeValue);
+
+  useEffect(() => {
+    setHexInput(safeValue);
+  }, [safeValue]);
+
+  const handleTextChange = (raw: string) => {
+    const cleaned = raw.trim();
+    const normalized = cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+    setHexInput(raw);
+    if (/^#[0-9a-fA-F]{6}$/.test(normalized)) {
+      onChange(normalized.toUpperCase());
+    }
+  };
+
+  const handleBlur = () => {
+    const cleaned = hexInput.trim();
+    const normalized = cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+    if (/^#[0-9a-fA-F]{6}$/.test(normalized)) {
+      const upper = normalized.toUpperCase();
+      setHexInput(upper);
+      onChange(upper);
+    } else {
+      setHexInput(safeValue);
+    }
+  };
+
+  return (
+    <div className="rounded-md border border-[#E2E6EC] bg-[#FAFBFC] p-3 space-y-2">
+      <div>
+        <div className="text-xs font-semibold text-[#0F172A]">{label}</div>
+        <div className="text-[11px] text-[#64748B]">{description}</div>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={label}
+          value={safeValue}
+          onChange={(e) => {
+            const upper = e.target.value.toUpperCase();
+            setHexInput(upper);
+            onChange(upper);
+          }}
+          className="h-9 w-11 shrink-0 rounded border border-[#CBD5E1] bg-white p-0.5 cursor-pointer"
+        />
+        <input
+          type="text"
+          aria-label={`${label} hex value`}
+          value={hexInput}
+          maxLength={7}
+          spellCheck={false}
+          onChange={(e) => handleTextChange(e.target.value)}
+          onBlur={handleBlur}
+          placeholder={fallback}
+          className="w-full min-w-0 rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-[#0F172A] focus:border-[#475569] focus:outline-none"
+        />
+      </div>
+    </div>
+  );
+}
 
 const PDF_CHUNK_SIZE = 4 * 1024 * 1024; // 4MB chunks for large PDFs
 const MAX_PDF_UPLOAD_BYTES = 100 * 1024 * 1024; // 100MB max PDF
@@ -139,9 +249,15 @@ interface AdminDashboardProps {
   user: User | null;
   authReady: boolean;
   onCatalogMutated: () => void;
+  onThemePreview?: (draft: SiteContent | null) => void;
 }
 
-export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashboardProps) {
+export function AdminDashboard({
+  user,
+  authReady,
+  onCatalogMutated,
+  onThemePreview,
+}: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -283,6 +399,29 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
   useEffect(() => {
     loadOverview().catch(() => {});
   }, [loadOverview]);
+
+  const onThemePreviewRef = useRef(onThemePreview);
+  useEffect(() => {
+    onThemePreviewRef.current = onThemePreview;
+  }, [onThemePreview]);
+
+  useEffect(() => {
+    if (!contentDraft) return;
+    onThemePreviewRef.current?.(contentDraft);
+  }, [
+    contentDraft?.primaryColor,
+    contentDraft?.accentColor,
+    contentDraft?.headingTextColor,
+    contentDraft?.bodyTextColor,
+    contentDraft?.mutedTextColor,
+    contentDraft?.heroTextColor,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      onThemePreviewRef.current?.(null);
+    };
+  }, []);
 
   const handleSignIn = async () => {
     setSigningIn(true);
@@ -429,6 +568,7 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
     try {
       const fd = new FormData();
       Object.entries(contentDraft).forEach(([k, v]) => {
+        if (v === undefined || v === null) return;
         if (k === 'trustItems') {
           fd.append(k, JSON.stringify(v));
         } else if (k !== 'heroImageUrl' && k !== 'heroVideoUrl' && k !== 'logoUrl') {
@@ -1608,24 +1748,24 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
             </div>
           </div>
 
-          {/* Announcement Bar & Theme Colors */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
-                  Announcement Banner
-                </h2>
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0B1F3A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={contentDraft.announcementEnabled}
-                    onChange={(e) =>
-                      setContentDraft({ ...contentDraft, announcementEnabled: e.target.checked })
-                    }
-                  />
-                  Show top bar
-                </label>
-              </div>
+          {/* Announcement Bar */}
+          <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
+                Announcement Banner
+              </h2>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={contentDraft.announcementEnabled}
+                  onChange={(e) =>
+                    setContentDraft({ ...contentDraft, announcementEnabled: e.target.checked })
+                  }
+                />
+                Show top bar
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">Banner Message</label>
                 <input
@@ -1633,7 +1773,7 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                   onChange={(e) =>
                     setContentDraft({ ...contentDraft, announcementText: e.target.value })
                   }
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-[#0F172A]"
                 />
               </div>
               <div>
@@ -1643,66 +1783,263 @@ export function AdminDashboard({ user, authReady, onCatalogMutated }: AdminDashb
                   onChange={(e) =>
                     setContentDraft({ ...contentDraft, announcementCta: e.target.value })
                   }
-                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-[#0F172A]"
                 />
               </div>
             </div>
-
-            <div className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
-                Brand Color Theme
-              </h2>
-              <div className="grid grid-cols-2 gap-2">
-                {COLOR_PRESETS.map((p) => {
-                  const selected =
-                    contentDraft.primaryColor.toLowerCase() === p.primary.toLowerCase() &&
-                    contentDraft.accentColor.toLowerCase() === p.accent.toLowerCase();
-                  return (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() =>
-                        setContentDraft({
-                          ...contentDraft,
-                          primaryColor: p.primary,
-                          accentColor: p.accent,
-                        })
-                      }
-                      className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                        selected ? 'border-[#0B1F3A] bg-[#F4F6FA] font-semibold' : 'border-[#E2E6EC]'
-                      }`}
-                    >
-                      <span
-                        className="h-4 w-4 rounded-sm shrink-0 border border-black/10"
-                        style={{ background: `linear-gradient(135deg, ${p.primary} 55%, ${p.accent} 55%)` }}
-                      />
-                      <span className="truncate">{p.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <label className="text-xs text-[#334155] font-semibold">
-                  Primary
-                  <input
-                    type="color"
-                    value={contentDraft.primaryColor}
-                    onChange={(e) => setContentDraft({ ...contentDraft, primaryColor: e.target.value })}
-                    className="mt-1 block h-9 w-full rounded border border-[#DCE1E8] cursor-pointer"
-                  />
-                </label>
-                <label className="text-xs text-[#334155] font-semibold">
-                  Accent
-                  <input
-                    type="color"
-                    value={contentDraft.accentColor}
-                    onChange={(e) => setContentDraft({ ...contentDraft, accentColor: e.target.value })}
-                    className="mt-1 block h-9 w-full rounded border border-[#DCE1E8] cursor-pointer"
-                  />
-                </label>
-              </div>
-            </div>
           </div>
+
+          {/* Brand & Text Color Theme */}
+          {(() => {
+            const theme = resolveBrandTheme(contentDraft);
+            const heroContrast = getContrastRatio(theme.heroTextColor, theme.primaryColor);
+            const headingContrast = getContrastRatio(theme.headingTextColor, '#FFFFFF');
+            const bodyContrast = getContrastRatio(theme.bodyTextColor, '#FFFFFF');
+            const hasLowContrast = heroContrast < 3.5 || headingContrast < 3.5 || bodyContrast < 3.5;
+
+            return (
+              <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
+                      Brand &amp; Text Color Theme
+                    </h2>
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      Every button, banner, footer, border, and storefront text color follows your exact choices live. Click Save Website Changes to publish.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContentDraft({
+                        ...contentDraft,
+                        primaryColor: DEFAULT_BRAND_THEME.primaryColor,
+                        accentColor: DEFAULT_BRAND_THEME.accentColor,
+                        headingTextColor: DEFAULT_BRAND_THEME.headingTextColor,
+                        bodyTextColor: DEFAULT_BRAND_THEME.bodyTextColor,
+                        mutedTextColor: DEFAULT_BRAND_THEME.mutedTextColor,
+                        heroTextColor: DEFAULT_BRAND_THEME.heroTextColor,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset Colors to Default
+                  </button>
+                </div>
+
+                {/* Theme Presets */}
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                    Quick Presets
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {COLOR_PRESETS.map((p) => {
+                      const selected =
+                        theme.primaryColor === p.primary.toUpperCase() &&
+                        theme.accentColor === p.accent.toUpperCase() &&
+                        theme.headingTextColor === p.headingText.toUpperCase() &&
+                        theme.bodyTextColor === p.bodyText.toUpperCase() &&
+                        theme.mutedTextColor === p.mutedText.toUpperCase() &&
+                        theme.heroTextColor === p.heroText.toUpperCase();
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() =>
+                            setContentDraft({
+                              ...contentDraft,
+                              primaryColor: p.primary,
+                              accentColor: p.accent,
+                              headingTextColor: p.headingText,
+                              bodyTextColor: p.bodyText,
+                              mutedTextColor: p.mutedText,
+                              heroTextColor: p.heroText,
+                            })
+                          }
+                          className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs text-[#0F172A] transition cursor-pointer ${
+                            selected
+                              ? 'border-[#0F172A] bg-[#F1F5F9] font-semibold'
+                              : 'border-[#E2E6EC] bg-white hover:bg-[#F8FAFC]'
+                          }`}
+                        >
+                          <span
+                            className="h-4 w-4 rounded-sm shrink-0 border border-black/15"
+                            style={{
+                              background: `linear-gradient(135deg, ${p.primary} 55%, ${p.accent} 55%)`,
+                            }}
+                          />
+                          <span className="truncate">{p.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Brand Surface Colors */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-8 space-y-4">
+                    <div>
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                        Brand Colors
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <ThemeColorField
+                          label="Primary Brand Color"
+                          description="Header buttons, announcement bar, hero & footer"
+                          value={theme.primaryColor}
+                          fallback={DEFAULT_BRAND_THEME.primaryColor}
+                          onChange={(hex) => setContentDraft({ ...contentDraft, primaryColor: hex })}
+                        />
+                        <ThemeColorField
+                          label="Accent Brand Color"
+                          description="Highlights, CTAs, underlines, stars & borders"
+                          value={theme.accentColor}
+                          fallback={DEFAULT_BRAND_THEME.accentColor}
+                          onChange={(hex) => setContentDraft({ ...contentDraft, accentColor: hex })}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                        Text / Word Colors
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <ThemeColorField
+                          label="Heading & Title Text"
+                          description="Page headings, book titles & navigation links"
+                          value={theme.headingTextColor}
+                          fallback={DEFAULT_BRAND_THEME.headingTextColor}
+                          onChange={(hex) =>
+                            setContentDraft({ ...contentDraft, headingTextColor: hex })
+                          }
+                        />
+                        <ThemeColorField
+                          label="Body Text"
+                          description="Descriptions, paragraphs & main copy"
+                          value={theme.bodyTextColor}
+                          fallback={DEFAULT_BRAND_THEME.bodyTextColor}
+                          onChange={(hex) => setContentDraft({ ...contentDraft, bodyTextColor: hex })}
+                        />
+                        <ThemeColorField
+                          label="Muted / Secondary Text"
+                          description="Subtitles, author lines, captions & labels"
+                          value={theme.mutedTextColor}
+                          fallback={DEFAULT_BRAND_THEME.mutedTextColor}
+                          onChange={(hex) =>
+                            setContentDraft({ ...contentDraft, mutedTextColor: hex })
+                          }
+                        />
+                        <ThemeColorField
+                          label="Text on Dark Backgrounds"
+                          description="Text on hero banner, footer & dark buttons"
+                          value={theme.heroTextColor}
+                          fallback={DEFAULT_BRAND_THEME.heroTextColor}
+                          onChange={(hex) => setContentDraft({ ...contentDraft, heroTextColor: hex })}
+                        />
+                      </div>
+                    </div>
+
+                    {hasLowContrast && (
+                      <div className="flex items-start gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>
+                          Low contrast detected:{' '}
+                          {heroContrast < 3.5 &&
+                            `dark-background text (${heroContrast.toFixed(1)}:1 vs primary) may be hard to read`}
+                          {heroContrast < 3.5 && (headingContrast < 3.5 || bodyContrast < 3.5) && '; '}
+                          {headingContrast < 3.5 &&
+                            `heading text (${headingContrast.toFixed(1)}:1 vs white) is quite light`}
+                          {headingContrast < 3.5 && bodyContrast < 3.5 && '; '}
+                          {bodyContrast < 3.5 &&
+                            `body text (${bodyContrast.toFixed(1)}:1 vs white) is quite light`}
+                          . Aim for at least 4.5:1 for comfortable reading.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Storefront Preview Card */}
+                  <div className="lg:col-span-4 space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                      Live Preview
+                    </div>
+                    <div className="overflow-hidden rounded-md border border-[#DCE1E8]">
+                      {/* Light storefront sample */}
+                      <div className="bg-white p-4 space-y-2">
+                        <div
+                          className="text-[11px] font-semibold uppercase tracking-wider"
+                          style={{ color: theme.accentColor }}
+                        >
+                          Featured Collection
+                        </div>
+                        <div
+                          className="font-serif text-lg font-bold leading-tight"
+                          style={{ color: theme.headingTextColor }}
+                        >
+                          The Art of Being a Babe
+                        </div>
+                        <p className="text-xs leading-relaxed" style={{ color: theme.bodyTextColor }}>
+                          Inspiring stories and wisdom crafted for families and young readers.
+                        </p>
+                        <div className="text-[11px]" style={{ color: theme.mutedTextColor }}>
+                          By Wandyaka Ronald · Digital PDF &amp; Hard Copy
+                        </div>
+                        <div className="pt-1 flex flex-wrap gap-2">
+                          <span
+                            className="inline-block rounded px-2.5 py-1 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: theme.primaryColor,
+                              color: theme.heroTextColor,
+                            }}
+                          >
+                            Primary Button
+                          </span>
+                          <span
+                            className="inline-block rounded px-2.5 py-1 text-[11px] font-semibold text-white"
+                            style={{ backgroundColor: theme.accentColor }}
+                          >
+                            Accent Button
+                          </span>
+                        </div>
+                      </div>
+                      {/* Dark hero/footer sample */}
+                      <div
+                        className="p-4 space-y-1.5 border-t"
+                        style={{
+                          backgroundColor: theme.primaryColor,
+                          borderColor: `${theme.accentColor}66`,
+                        }}
+                      >
+                        <div
+                          className="text-[10px] font-semibold uppercase tracking-wider"
+                          style={{ color: theme.accentColor }}
+                        >
+                          Hero &amp; Footer Sample
+                        </div>
+                        <div
+                          className="font-serif text-base font-semibold leading-snug"
+                          style={{ color: theme.heroTextColor }}
+                        >
+                          Wisdom Book Store
+                        </div>
+                        <p
+                          className="text-[11px] leading-relaxed"
+                          style={{ color: theme.heroTextColor, opacity: 0.82 }}
+                        >
+                          Your text on dark banners, announcement bar, and footer updates live.
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#64748B]">
+                      Stock status colors (green, amber, red) stay fixed so buyers always see clear availability.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Hero Section Editor */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">

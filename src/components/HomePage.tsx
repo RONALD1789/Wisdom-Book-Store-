@@ -158,7 +158,6 @@ export function HomePage({
   const featuredMatched = books.filter((b) => b.featured || b.bestseller);
   const featuredBooks = (featuredMatched.length > 0 ? featuredMatched : books).slice(0, 6);
   const featuredIds = new Set(featuredBooks.map((b) => b.id));
-  // Only render a separate New Arrivals row when it introduces books not already shown in Featured
   const distinctNewArrivals = books
     .filter((b) => b.newArrival && !featuredIds.has(b.id))
     .slice(0, 3);
@@ -172,9 +171,6 @@ export function HomePage({
       ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6'
       : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8';
 
-  const primary = siteContent.primaryColor || '#0B1F3A';
-  const accent = siteContent.accentColor || '#C6973F';
-
   const handleCopy = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
     setCopiedCode(code);
@@ -185,12 +181,12 @@ export function HomePage({
   return (
     <div className="bg-[#F7F8FA]">
       {/* Flagship Editorial Hero */}
-      <section className="relative text-white overflow-hidden" style={{ backgroundColor: primary }}>
+      <section className="relative bg-brand-primary text-on-dark overflow-hidden">
         {/* Subtle warm editorial light pool */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-32 -left-24 h-[520px] w-[520px] rounded-full opacity-20 blur-3xl"
-          style={{ background: `radial-gradient(circle, ${accent} 0%, transparent 70%)` }}
+          style={{ background: 'radial-gradient(circle, var(--brand-accent) 0%, transparent 70%)' }}
         />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -198,20 +194,17 @@ export function HomePage({
             {/* Left Copy Column */}
             <div className="lg:col-span-6 py-12 sm:py-16 lg:py-20 flex flex-col justify-center">
               <div className="flex items-center gap-3">
-                <span className="h-px w-8 shrink-0" style={{ backgroundColor: accent }} aria-hidden="true" />
-                <span
-                  className="text-xs font-medium tracking-[0.06em]"
-                  style={{ color: accent }}
-                >
+                <span className="h-px w-8 shrink-0 bg-brand-accent" aria-hidden="true" />
+                <span className="text-xs font-medium tracking-[0.06em] text-brand-accent-light">
                   {siteContent.heroEyebrow}
                 </span>
               </div>
 
-              <h1 className="mt-5 font-serif text-[clamp(2.4rem,4.4vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.015em] text-white max-w-xl">
+              <h1 className="mt-5 font-serif text-[clamp(2.4rem,4.4vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.015em] text-on-dark max-w-xl">
                 {siteContent.heroTitle}
               </h1>
 
-              <p className="mt-6 text-[15.5px] leading-[1.7] text-[#D0DAE8] max-w-lg">
+              <p className="mt-6 text-[15.5px] leading-[1.7] text-on-dark/80 max-w-lg">
                 {siteContent.heroSubtitle}
               </p>
 
@@ -223,18 +216,17 @@ export function HomePage({
                 }}
                 className="mt-8 flex items-center rounded-md bg-white p-1.5 shadow-[0_18px_36px_-14px_rgba(0,0,0,0.45)] max-w-lg"
               >
-                <Search className="h-4 w-4 text-[#64748B] ml-3 shrink-0" />
+                <Search className="h-4 w-4 text-muted ml-3 shrink-0" />
                 <input
                   type="search"
                   value={heroSearch}
                   onChange={(e) => setHeroSearch(e.target.value)}
                   placeholder={siteContent.heroSearchPlaceholder}
-                  className="flex-1 bg-transparent px-3 py-2 text-sm text-[#0B1F3A] placeholder:text-[#94A3B8] focus:outline-none min-w-0"
+                  className="flex-1 bg-transparent px-3 py-2 text-sm text-heading placeholder:text-muted/70 focus:outline-none min-w-0"
                 />
                 <button
                   type="submit"
-                  className="rounded-[5px] px-5 py-2.5 text-xs font-semibold tracking-[0.02em] text-white whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95 transition-opacity"
-                  style={{ backgroundColor: primary }}
+                  className="rounded-[5px] bg-brand-primary px-5 py-2.5 text-xs font-semibold tracking-[0.02em] text-on-dark whitespace-nowrap shrink-0 cursor-pointer hover:bg-brand-primary-hover transition-colors"
                 >
                   Search
                 </button>
@@ -245,8 +237,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('catalog')}
-                  className="inline-flex h-12 items-center gap-2 rounded-md px-6 text-sm font-semibold text-[#0B1F3A] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-md"
-                  style={{ backgroundColor: accent }}
+                  className="inline-flex h-12 items-center gap-2 rounded-md bg-brand-accent px-6 text-sm font-semibold text-brand-primary-deep hover:bg-brand-accent-light active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-md"
                 >
                   {siteContent.heroPrimaryCta}
                   <ArrowRight className="h-4 w-4" />
@@ -261,11 +252,11 @@ export function HomePage({
                       onNavigate('catalog');
                     }
                   }}
-                  className="inline-flex h-12 items-center gap-2 rounded-md border border-white/30 px-6 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex h-12 items-center gap-2 rounded-md border border-on-dark/30 px-6 text-sm font-semibold text-on-dark hover:bg-on-dark/10 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {siteContent.heroSecondaryCta}
                 </button>
-                <div className="inline-flex h-10 items-center rounded-md border border-white/20 bg-white/8 p-0.5 ml-auto sm:ml-2">
+                <div className="inline-flex h-10 items-center rounded-md border border-on-dark/25 bg-on-dark/10 p-0.5 ml-auto sm:ml-2">
                   {(['UGX', 'USD'] as CurrencyCode[]).map((code) => (
                     <button
                       key={code}
@@ -273,8 +264,8 @@ export function HomePage({
                       onClick={() => onCurrencyChange(code)}
                       className={`h-full px-3 text-xs font-semibold rounded-[4px] transition-colors cursor-pointer ${
                         currency === code
-                          ? 'bg-white text-[#0B1F3A] shadow-xs'
-                          : 'text-white/80 hover:text-white'
+                          ? 'bg-white text-heading shadow-xs'
+                          : 'text-on-dark/80 hover:text-on-dark'
                       }`}
                     >
                       {code}
@@ -312,14 +303,16 @@ export function HomePage({
                         <div
                           className="h-full w-full"
                           style={{
-                            background: `radial-gradient(circle at 60% 45%, ${accent}38, ${primary} 72%)`,
+                            background:
+                              'radial-gradient(circle at 60% 45%, color-mix(in srgb, var(--brand-accent) 24%, transparent), var(--brand-primary) 72%)',
                           }}
                         />
                       )}
                       <div
                         className="absolute inset-0"
                         style={{
-                          background: `linear-gradient(180deg, ${primary}38 0%, ${primary}66 100%)`,
+                          background:
+                            'linear-gradient(180deg, color-mix(in srgb, var(--brand-primary) 24%, transparent) 0%, color-mix(in srgb, var(--brand-primary) 42%, transparent) 100%)',
                         }}
                       />
                     </div>
@@ -356,8 +349,8 @@ export function HomePage({
                     className={
                       useContainVideo
                         ? isPortraitVideo
-                          ? 'relative z-10 max-h-[460px] sm:max-h-[500px] lg:max-h-[510px] w-auto max-w-full rounded-xl border border-white/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
-                          : 'relative z-10 max-h-[420px] sm:max-h-[470px] lg:max-h-[490px] w-full max-w-full rounded-xl border border-white/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
+                          ? 'relative z-10 max-h-[460px] sm:max-h-[500px] lg:max-h-[510px] w-auto max-w-full rounded-xl border border-on-dark/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
+                          : 'relative z-10 max-h-[420px] sm:max-h-[470px] lg:max-h-[490px] w-full max-w-full rounded-xl border border-on-dark/20 bg-black/25 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.55)] object-contain transition-opacity duration-300'
                         : 'absolute inset-0 h-full w-full object-cover transition-opacity duration-300'
                     }
                   />
@@ -366,7 +359,8 @@ export function HomePage({
                     <div
                       className="pointer-events-none absolute inset-0"
                       style={{
-                        background: `linear-gradient(to right, ${primary}99, ${primary}1F 32%, transparent 65%)`,
+                        background:
+                          'linear-gradient(to right, color-mix(in srgb, var(--brand-primary) 60%, transparent), color-mix(in srgb, var(--brand-primary) 12%, transparent) 32%, transparent 65%)',
                       }}
                     />
                   )}
@@ -383,7 +377,8 @@ export function HomePage({
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      background: `linear-gradient(to right, ${primary}CC, ${primary}33, transparent)`,
+                      background:
+                        'linear-gradient(to right, color-mix(in srgb, var(--brand-primary) 80%, transparent), color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent)',
                     }}
                   />
                 </>
@@ -392,13 +387,15 @@ export function HomePage({
                   <div
                     className="absolute inset-0"
                     style={{
-                      background: `radial-gradient(circle at 70% 40%, ${accent}33, ${primary})`,
+                      background:
+                        'radial-gradient(circle at 70% 40%, color-mix(in srgb, var(--brand-accent) 22%, transparent), var(--brand-primary))',
                     }}
                   />
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      background: `linear-gradient(to right, ${primary}CC, ${primary}33, transparent)`,
+                      background:
+                        'linear-gradient(to right, color-mix(in srgb, var(--brand-primary) 80%, transparent), color-mix(in srgb, var(--brand-primary) 20%, transparent), transparent)',
                     }}
                   />
                 </>
@@ -414,12 +411,12 @@ export function HomePage({
           {siteContent.trustItems.map((item, idx) => (
             <div key={idx} className="py-5 sm:py-6 lg:px-6 first:lg:pl-0 last:lg:pr-0">
               <div className="flex items-baseline gap-2.5">
-                <span className="font-mono text-[11px] font-medium text-[#9E7426] tabular-nums">
+                <span className="font-mono text-[11px] font-medium text-brand-accent-dark tabular-nums">
                   0{idx + 1}.
                 </span>
-                <p className="text-[13.5px] font-semibold text-[#0B1F3A]">{item.title}</p>
+                <p className="text-[13.5px] font-semibold text-heading">{item.title}</p>
               </div>
-              <p className="mt-1 pl-7 text-xs text-[#64748B] tabular-nums leading-relaxed">
+              <p className="mt-1 pl-7 text-xs text-muted tabular-nums leading-relaxed">
                 {idx === 2
                   ? `1 USD ≈ UGX ${exchangeRate.ugxPerUsd.toLocaleString()}`
                   : item.subtitle}
@@ -429,14 +426,14 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Featured Collection — Editorial Duo Spread or Balanced Grid */}
+      {/* Featured Collection */}
       <section id="featured-editions" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E5E8EE]">
           <div>
-            <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
+            <p className="text-xs font-semibold tracking-[0.06em] text-brand-accent-dark">
               {siteContent.featuredEyebrow}
             </p>
-            <h2 className="mt-2 font-serif text-3xl sm:text-[42px] font-semibold leading-[1.1] tracking-[-0.01em] text-[#0B1F3A]">
+            <h2 className="mt-2 font-serif text-3xl sm:text-[42px] font-semibold leading-[1.1] tracking-[-0.01em] text-heading">
               {siteContent.featuredTitle}
             </h2>
           </div>
@@ -446,7 +443,7 @@ export function HomePage({
               if (onBrowseFormat) onBrowseFormat('all');
               else onNavigate('catalog');
             }}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] border-b border-[#0B1F3A]/30 pb-1 hover:border-[#9E7426] hover:text-[#9E7426] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-heading border-b border-heading/30 pb-1 hover:border-brand-accent-dark hover:text-brand-accent-dark transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
           >
             Browse full catalog
             <ArrowRight className="h-4 w-4" />
@@ -461,28 +458,28 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onBrowseFormat('all')}
-                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
                 >
                   All Books ({books.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => onBrowseFormat('hard_copy')}
-                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
                 >
                   Hard Copy Available ({hardCopyInStockCount})
                 </button>
                 <button
                   type="button"
                   onClick={() => onBrowseFormat('digital_only')}
-                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-[#0B1F3A] hover:border-[#0B1F3A] transition-colors cursor-pointer tabular-nums"
+                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
                 >
                   Digital PDF Only ({books.length - hardCopyInStockCount})
                 </button>
               </>
             )}
           </div>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-muted">
             {hardCopyInStockCount > 0
               ? `${hardCopyInStockCount} ${hardCopyInStockCount === 1 ? 'title' : 'titles'} ready in print & PDF`
               : 'Every title shows hard copy availability on its page'}
@@ -498,13 +495,12 @@ export function HomePage({
               return (
                 <article
                   key={book.id}
-                  className="group grid grid-cols-1 lg:grid-cols-12 rounded-lg border border-[#E5E8EE] bg-white overflow-hidden transition-shadow duration-300 ease-editorial hover:shadow-[0_20px_48px_-20px_rgba(11,31,58,0.16)]"
+                  className="group grid grid-cols-1 lg:grid-cols-12 rounded-lg border border-[#E5E8EE] bg-white overflow-hidden transition-shadow duration-300 ease-editorial hover:shadow-[0_20px_48px_-20px_color-mix(in_srgb,var(--brand-primary)_18%,transparent)]"
                 >
-                  {/* Archival Cover Presentation */}
                   <button
                     type="button"
                     onClick={() => onSelectBook(book)}
-                    className={`lg:col-span-5 relative flex items-center justify-center bg-[#F1F2F4] bg-archival-grid p-10 sm:p-12 lg:p-14 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C6973F] ${
+                    className={`lg:col-span-5 relative flex items-center justify-center bg-[#F1F2F4] bg-archival-grid p-10 sm:p-12 lg:p-14 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-accent ${
                       reversed ? 'lg:order-2' : ''
                     }`}
                     aria-label={`View details for ${book.title}`}
@@ -514,14 +510,13 @@ export function HomePage({
                     </div>
                   </button>
 
-                  {/* Editorial Prose & Purchase Column */}
                   <div
                     className={`lg:col-span-7 p-8 sm:p-12 lg:p-14 flex flex-col justify-center ${
                       reversed ? 'lg:order-1' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.03em] text-[#64748B]">
-                      <span className="font-mono text-[#9E7426] font-semibold tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-[0.03em] text-muted">
+                      <span className="font-mono text-brand-accent-dark font-semibold tabular-nums">
                         Edition 0{idx + 1}
                       </span>
                       <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
@@ -529,7 +524,7 @@ export function HomePage({
                       {book.isOwnPublication && (
                         <>
                           <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="text-[#0B1F3A]">Original Publication</span>
+                          <span className="text-heading">Original Publication</span>
                         </>
                       )}
                     </div>
@@ -539,19 +534,19 @@ export function HomePage({
                       onClick={() => onSelectBook(book)}
                       className="mt-3 text-left cursor-pointer focus-visible:outline-none focus-visible:underline"
                     >
-                      <h3 className="font-serif text-3xl sm:text-[40px] font-semibold leading-[1.1] tracking-[-0.015em] text-[#0B1F3A] group-hover:text-[#1E3E6B] transition-colors">
+                      <h3 className="font-serif text-3xl sm:text-[40px] font-semibold leading-[1.1] tracking-[-0.015em] text-heading group-hover:text-brand-primary-soft transition-colors">
                         {book.title}
                       </h3>
                     </button>
 
                     {book.subtitle && (
-                      <p className="mt-2 font-serif text-lg italic text-[#526074]">
+                      <p className="mt-2 font-serif text-lg italic text-muted">
                         {book.subtitle}
                       </p>
                     )}
 
-                    <p className="mt-4 text-xs font-medium text-[#526074]">
-                      By <span className="text-[#0B1F3A] font-semibold">{book.author}</span>
+                    <p className="mt-4 text-xs font-medium text-muted">
+                      By <span className="text-heading font-semibold">{book.author}</span>
                       <span aria-hidden="true" className="mx-2 text-[#CBD5E1]">·</span>
                       <span className="tabular-nums">{book.pages} pages</span>
                       <span aria-hidden="true" className="mx-2 text-[#CBD5E1]">·</span>
@@ -560,27 +555,27 @@ export function HomePage({
                       <span className="tabular-nums">{book.publishedYear}</span>
                     </p>
 
-                    <p className="mt-5 text-[15px] leading-[1.72] text-[#3E4C5E] max-w-xl line-clamp-4">
+                    <p className="mt-5 text-[15px] leading-[1.72] text-body max-w-xl line-clamp-4">
                       {book.description || book.summary}
                     </p>
 
                     <div className="mt-8 pt-6 border-t border-[#EBEEF3] flex flex-wrap items-center justify-between gap-5">
                       <div>
                         <div className="flex items-baseline gap-3">
-                          <span className="text-2xl font-bold text-[#0B1F3A] tabular-nums">
+                          <span className="text-2xl font-bold text-heading tabular-nums">
                             {formatMoney(book.priceUgx, currency, exchangeRate.ugxPerUsd)}
                           </span>
                           {hasDiscount && (
-                            <span className="text-sm text-[#94A3B8] line-through tabular-nums">
+                            <span className="text-sm text-muted/70 line-through tabular-nums">
                               {formatMoney(book.compareAtPriceUgx!, currency, exchangeRate.ugxPerUsd)}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#64748B] mt-0.5">
+                        <p className="text-xs text-muted mt-0.5">
                           {hasHardCopyOption(book) ? (
                             <>
                               Digital PDF · Hard copy{' '}
-                              <span className="font-mono text-[#0B1F3A]">
+                              <span className="font-mono text-heading">
                                 {formatMoney(book.hardCopyPriceUgx!, currency, exchangeRate.ugxPerUsd)}
                               </span>
                               {!isHardCopyInStock(book, 1) ? ' (Out of stock)' : ''}
@@ -595,17 +590,17 @@ export function HomePage({
                         <button
                           type="button"
                           onClick={() => onSelectBook(book)}
-                          className="inline-flex h-11 items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-5 text-xs font-semibold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F7F8FA] transition-colors cursor-pointer whitespace-nowrap"
+                          className="inline-flex h-11 items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-5 text-xs font-semibold text-heading hover:border-brand-primary hover:bg-[#F7F8FA] transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <BookOpen className="h-3.5 w-3.5 text-[#9E7426]" />
+                          <BookOpen className="h-3.5 w-3.5 text-brand-accent-dark" />
                           {hasHardCopyOption(book) ? 'Choose Edition' : 'Read Preview'}
                         </button>
                         <button
                           type="button"
                           onClick={() => onAddToCart(book, 'digital')}
-                          className="inline-flex h-11 items-center gap-2 rounded-md bg-[#0B1F3A] px-5 text-xs font-semibold text-white hover:bg-[#132D52] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                          className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
-                          <ShoppingBag className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                          <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
                           Add PDF
                         </button>
                       </div>
@@ -634,25 +629,16 @@ export function HomePage({
       {/* Bookplate Special Offer Invitation */}
       {topOffer && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
-          <div
-            className="relative rounded-lg text-white p-2.5 shadow-[0_22px_48px_-20px_rgba(11,31,58,0.35)]"
-            style={{ backgroundColor: primary }}
-          >
-            <div
-              className="rounded-[5px] border px-6 sm:px-12 py-9 sm:py-12 flex flex-col md:flex-row md:items-center justify-between gap-8"
-              style={{ borderColor: `${accent}4D` }}
-            >
+          <div className="relative rounded-lg bg-brand-primary text-on-dark p-2.5 shadow-[0_22px_48px_-20px_color-mix(in_srgb,var(--brand-primary)_38%,transparent)]">
+            <div className="rounded-[5px] border border-brand-accent/35 px-6 sm:px-12 py-9 sm:py-12 flex flex-col md:flex-row md:items-center justify-between gap-8">
               <div className="max-w-xl">
-                <p
-                  className="text-xs font-medium tracking-[0.06em]"
-                  style={{ color: accent }}
-                >
+                <p className="text-xs font-medium tracking-[0.06em] text-brand-accent-light">
                   {siteContent.specialOfferEyebrow}
                 </p>
-                <h3 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-white leading-tight">
+                <h3 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-on-dark leading-tight">
                   {topOffer.title}
                 </h3>
-                <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#CBD5E1]">
+                <p className="mt-2.5 text-[14.5px] leading-relaxed text-on-dark/80">
                   {topOffer.description}
                 </p>
               </div>
@@ -660,11 +646,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => handleCopy(topOffer.code)}
-                  className="inline-flex h-12 items-center gap-2 rounded-md border border-dashed px-5 font-mono text-sm font-semibold tracking-wider hover:bg-white/10 transition-colors cursor-pointer"
-                  style={{
-                    borderColor: accent,
-                    color: accent,
-                  }}
+                  className="inline-flex h-12 items-center gap-2 rounded-md border border-dashed border-brand-accent-light px-5 font-mono text-sm font-semibold tracking-wider text-brand-accent-light hover:bg-on-dark/10 transition-colors cursor-pointer"
                 >
                   {copiedCode === topOffer.code ? (
                     <>
@@ -681,7 +663,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('catalog')}
-                  className="inline-flex h-12 items-center rounded-md bg-white px-6 text-sm font-semibold text-[#0B1F3A] hover:bg-[#F6EEDB] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex h-12 items-center rounded-md bg-white px-6 text-sm font-semibold text-heading hover:bg-brand-accent-soft transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Shop Collection
                 </button>
@@ -691,19 +673,19 @@ export function HomePage({
         </section>
       )}
 
-      {/* Additional New Arrivals (only when distinct from Featured) */}
+      {/* Additional New Arrivals */}
       {distinctNewArrivals.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
           <div className="flex items-end justify-between gap-4 pb-6 border-b border-[#E5E8EE] mb-10">
             <div>
-              <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
+              <p className="text-xs font-semibold tracking-[0.06em] text-brand-accent-dark">
                 {siteContent.newArrivalsEyebrow}
               </p>
-              <h2 className="mt-1.5 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+              <h2 className="mt-1.5 font-serif text-3xl sm:text-4xl font-semibold text-heading">
                 {siteContent.newArrivalsTitle}
               </h2>
             </div>
-            <span className="hidden sm:inline text-xs text-[#64748B] tabular-nums">
+            <span className="hidden sm:inline text-xs text-muted tabular-nums">
               Prices shown in {currency}
             </span>
           </div>
@@ -727,10 +709,10 @@ export function HomePage({
       <section id="popular-categories" className="border-y border-[#E5E8EE] bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10 max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
+            <p className="text-xs font-semibold tracking-[0.06em] text-brand-accent-dark">
               {siteContent.categoriesEyebrow}
             </p>
-            <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-heading">
               {siteContent.categoriesTitle}
             </h2>
           </div>
@@ -751,19 +733,19 @@ export function HomePage({
                     <p
                       className={`font-serif text-[21px] font-semibold truncate transition-colors ${
                         count > 0
-                          ? 'text-[#0B1F3A] group-hover:text-[#9E7426]'
-                          : 'text-[#475569] group-hover:text-[#0B1F3A]'
+                          ? 'text-heading group-hover:text-brand-accent-dark'
+                          : 'text-body group-hover:text-heading'
                       }`}
                     >
                       {category}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#64748B] tabular-nums">
+                    <p className="mt-0.5 text-xs text-muted tabular-nums">
                       {count > 0
                         ? `${count} ${count === 1 ? 'edition' : 'editions'} available`
                         : 'Coming soon'}
                     </p>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-[#94A3B8] group-hover:text-[#9E7426] group-hover:translate-x-1 transition-all duration-150 shrink-0" />
+                  <ArrowRight className="h-4 w-4 text-muted/60 group-hover:text-brand-accent-dark group-hover:translate-x-1 transition-all duration-150 shrink-0" />
                 </button>
               );
             })}
@@ -776,10 +758,10 @@ export function HomePage({
         <section className="py-16 sm:py-24 bg-[#F7F8FA]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mb-12 max-w-2xl">
-              <p className="text-xs font-semibold tracking-[0.06em] text-[#9E7426]">
+              <p className="text-xs font-semibold tracking-[0.06em] text-brand-accent-dark">
                 {siteContent.testimonialsEyebrow}
               </p>
-              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-heading">
                 {siteContent.testimonialsTitle}
               </h2>
             </div>
@@ -791,21 +773,21 @@ export function HomePage({
                   className="flex flex-col justify-between rounded-lg border border-[#E5E8EE] bg-white p-7 sm:p-9"
                 >
                   <div>
-                    <div className="flex items-center gap-1 text-[#C6973F]">
+                    <div className="flex items-center gap-1 text-brand-accent">
                       {Array.from({ length: t.rating }).map((_, idx) => (
                         <Star key={idx} className="h-3.5 w-3.5 fill-current" />
                       ))}
                     </div>
-                    <blockquote className="mt-5 font-serif text-[22px] leading-[1.48] text-[#0B1F3A]">
+                    <blockquote className="mt-5 font-serif text-[22px] leading-[1.48] text-heading">
                       “{t.quote}”
                     </blockquote>
                   </div>
                   <figcaption className="mt-7 pt-4 border-t border-[#EBEEF3] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <span className="font-semibold text-[#0B1F3A]">{t.name}</span>
-                      {t.role && <span className="text-[#64748B]"> · {t.role}</span>}
+                      <span className="font-semibold text-heading">{t.name}</span>
+                      {t.role && <span className="text-muted"> · {t.role}</span>}
                     </div>
-                    <span className="text-[#64748B]">{t.location}</span>
+                    <span className="text-muted">{t.location}</span>
                   </figcaption>
                 </figure>
               ))}

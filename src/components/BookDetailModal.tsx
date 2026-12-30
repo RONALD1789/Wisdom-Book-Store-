@@ -119,7 +119,7 @@ export function BookDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#071528]/72 backdrop-blur-sm sm:p-4 lg:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-brand-primary-deep/72 backdrop-blur-sm sm:p-4 lg:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="book-detail-title"
@@ -129,13 +129,13 @@ export function BookDetailModal({
         className="relative w-full max-w-[1260px] bg-white sm:rounded-md shadow-2xl border border-[#DCE1E8] overflow-hidden my-auto flex flex-col max-h-[100dvh] sm:max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Breadcrumb Bar (Amazon-style Back & Department trail) */}
+        {/* Top Breadcrumb Bar */}
         <div className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#E6E9EF] bg-white/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex items-center gap-2 text-xs text-[#64748B] min-w-0">
+          <div className="flex items-center gap-2 text-xs text-muted min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A] hover:text-[#9E7426] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-heading hover:text-brand-accent-dark transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to store</span>
@@ -148,7 +148,7 @@ export function BookDetailModal({
                   onCategoryClick(book.category);
                   onClose();
                 }}
-                className="hidden sm:inline truncate hover:text-[#0B1F3A] hover:underline cursor-pointer"
+                className="hidden sm:inline truncate hover:text-heading hover:underline cursor-pointer"
               >
                 {book.category}
               </button>
@@ -156,13 +156,13 @@ export function BookDetailModal({
               <span className="hidden sm:inline truncate">{book.category}</span>
             )}
             <ChevronRight className="h-3.5 w-3.5 text-[#CBD5E1] shrink-0 hidden md:inline" />
-            <span className="hidden md:inline truncate text-[#94A3B8]">{book.title}</span>
+            <span className="hidden md:inline truncate text-muted/70">{book.title}</span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] hover:bg-[#F7F8FA] hover:border-[#0B1F3A] transition-colors shrink-0 cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#DCE1E8] text-heading hover:bg-[#F7F8FA] hover:border-brand-primary transition-colors shrink-0 cursor-pointer"
             aria-label="Close book details"
           >
             <X className="h-4 w-4" />
@@ -178,7 +178,7 @@ export function BookDetailModal({
                 <button
                   type="button"
                   onClick={() => setZoomed(true)}
-                  className="group relative w-56 sm:w-64 lg:w-full max-w-[270px] aspect-[3/4] book-edition-shadow-lg overflow-hidden rounded-[2px] cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6973F]"
+                  className="group relative w-56 sm:w-64 lg:w-full max-w-[270px] aspect-[3/4] book-edition-shadow-lg overflow-hidden rounded-[2px] cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
                   aria-label={`Enlarge cover of ${book.title}`}
                 >
                   <BookCover book={book} className="h-full w-full" />
@@ -191,16 +191,16 @@ export function BookDetailModal({
                       setTab('preview');
                       document.getElementById('pdp-tabs-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A] hover:text-[#9E7426] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-heading hover:text-brand-accent-dark transition-colors cursor-pointer"
                   >
-                    <BookOpen className="h-3.5 w-3.5 text-[#9E7426]" />
+                    <BookOpen className="h-3.5 w-3.5 text-brand-accent-dark" />
                     <span>Look Inside</span>
                   </button>
                   <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
                   <button
                     type="button"
                     onClick={() => setZoomed(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526074] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-heading transition-colors cursor-pointer"
                   >
                     <Maximize2 className="h-3.5 w-3.5" />
                     <span>Enlarge cover</span>
@@ -208,7 +208,7 @@ export function BookDetailModal({
                 </div>
               </div>
 
-              <div className="mt-4 w-full flex flex-wrap items-center justify-center gap-2 text-xs text-[#64748B]">
+              <div className="mt-4 w-full flex flex-wrap items-center justify-center gap-2 text-xs text-muted">
                 <span className="tabular-nums">{book.pages} pages</span>
                 <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
                 <span>{book.language}</span>
@@ -219,29 +219,29 @@ export function BookDetailModal({
 
             {/* Column 2: Title, Ratings, Edition Options, Description & Specs */}
             <div className="lg:col-span-5 flex flex-col min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>{book.category}</span>
                 {book.isOwnPublication && (
                   <>
                     <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                    <span className="text-[#9E7426] font-semibold">Wisdom Original</span>
+                    <span className="text-brand-accent-dark font-semibold">Wisdom Original</span>
                   </>
                 )}
               </div>
 
               <h1
                 id="book-detail-title"
-                className="mt-2 font-serif text-3xl sm:text-[36px] font-semibold text-[#0B1F3A] leading-[1.12] tracking-[-0.015em] text-balance"
+                className="mt-2 font-serif text-3xl sm:text-[36px] font-semibold text-heading leading-[1.12] tracking-[-0.015em] text-balance"
               >
                 {book.title}
               </h1>
               {book.subtitle && (
-                <p className="mt-2 text-[14.5px] text-[#526074] leading-relaxed">
+                <p className="mt-2 text-[14.5px] text-muted leading-relaxed">
                   {book.subtitle}
                 </p>
               )}
 
-              <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-[#334155]">
+              <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-body">
                 <span>
                   by{' '}
                   {onAuthorClick ? (
@@ -251,17 +251,17 @@ export function BookDetailModal({
                         onAuthorClick(book.author);
                         onClose();
                       }}
-                      className="font-semibold text-[#0B1F3A] hover:text-[#9E7426] hover:underline cursor-pointer"
+                      className="font-semibold text-heading hover:text-brand-accent-dark hover:underline cursor-pointer"
                     >
                       {book.author}
                     </button>
                   ) : (
-                    <strong className="font-semibold text-[#0B1F3A]">{book.author}</strong>
+                    <strong className="font-semibold text-heading">{book.author}</strong>
                   )}
                 </span>
                 <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
-                <span className="inline-flex items-center gap-1.5 tabular-nums text-xs text-[#526074]">
-                  <span className="flex items-center gap-0.5 text-[#C6973F]">
+                <span className="inline-flex items-center gap-1.5 tabular-nums text-xs text-muted">
+                  <span className="flex items-center gap-0.5 text-brand-accent">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
                         key={i}
@@ -271,18 +271,16 @@ export function BookDetailModal({
                       />
                     ))}
                   </span>
-                  <span className="font-semibold text-[#0B1F3A]">{book.rating.toFixed(1)}</span>
+                  <span className="font-semibold text-heading">{book.rating.toFixed(1)}</span>
                   <span>({book.reviewCount} reader reviews)</span>
                 </span>
               </div>
 
-              {/* Price summary header on smaller screens + divider */}
               <div className="mt-4 pt-4 border-t border-[#E6E9EF]">
-                <p className="text-xs font-semibold text-[#0B1F3A] mb-2.5">
+                <p className="text-xs font-semibold text-heading mb-2.5">
                   Select Format & Availability
                 </p>
 
-                {/* ALWAYS show BOTH Digital PDF and Hard Copy cards so buyers immediately know hard copy status */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Book edition">
                   {/* Digital PDF Tile */}
                   <button
@@ -295,26 +293,26 @@ export function BookDetailModal({
                     }}
                     className={`rounded-md border p-3.5 text-left transition-all cursor-pointer ${
                       activeEdition === 'digital'
-                        ? 'border-[#0B1F3A] bg-[#F7F8FA] ring-1 ring-[#0B1F3A]'
-                        : 'border-[#DCE1E8] bg-white hover:border-[#94A3B8]'
+                        ? 'border-brand-primary bg-[#F7F8FA] ring-1 ring-brand-primary'
+                        : 'border-[#DCE1E8] bg-white hover:border-brand-primary/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-heading">
                         <FileText
                           className={`h-3.5 w-3.5 ${
-                            activeEdition === 'digital' ? 'text-[#9E7426]' : 'text-[#64748B]'
+                            activeEdition === 'digital' ? 'text-brand-accent-dark' : 'text-muted'
                           }`}
                         />
                         Digital PDF
                       </span>
                       {hasDiscount && (
-                        <span className="text-[11px] font-semibold text-[#9E7426] tabular-nums">
+                        <span className="text-[11px] font-semibold text-brand-accent-dark tabular-nums">
                           -{discountPct}%
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 font-mono text-[15px] font-semibold text-[#0B1F3A] tabular-nums">
+                    <p className="mt-1.5 font-mono text-[15px] font-semibold text-heading tabular-nums">
                       {formatMoney(book.priceUgx, currency, ugxPerUsd)}
                     </p>
                     <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#166534]">
@@ -323,7 +321,7 @@ export function BookDetailModal({
                     </p>
                   </button>
 
-                  {/* Hard Copy Tile — always present so availability is never hidden */}
+                  {/* Hard Copy Tile */}
                   <button
                     type="button"
                     role="radio"
@@ -338,28 +336,28 @@ export function BookDetailModal({
                       !hardCopyEnabled
                         ? 'border-dashed border-[#CBD5E1] bg-[#F8FAFC] cursor-not-allowed'
                         : activeEdition === 'hard_copy'
-                          ? 'border-[#0B1F3A] bg-[#F7F8FA] ring-1 ring-[#0B1F3A] cursor-pointer'
-                          : 'border-[#DCE1E8] bg-white hover:border-[#94A3B8] cursor-pointer'
+                          ? 'border-brand-primary bg-[#F7F8FA] ring-1 ring-brand-primary cursor-pointer'
+                          : 'border-[#DCE1E8] bg-white hover:border-brand-primary/50 cursor-pointer'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-heading">
                       <Package
                         className={`h-3.5 w-3.5 ${
                           !hardCopyEnabled
-                            ? 'text-[#94A3B8]'
+                            ? 'text-muted/60'
                             : activeEdition === 'hard_copy'
-                              ? 'text-[#9E7426]'
-                              : 'text-[#64748B]'
+                              ? 'text-brand-accent-dark'
+                              : 'text-muted'
                         }`}
                       />
-                      <span className={!hardCopyEnabled ? 'text-[#64748B]' : ''}>
+                      <span className={!hardCopyEnabled ? 'text-muted' : ''}>
                         Hard Copy (Print)
                       </span>
                     </div>
 
                     {hardCopyEnabled ? (
                       <>
-                        <p className="mt-1.5 font-mono text-[15px] font-semibold text-[#0B1F3A] tabular-nums">
+                        <p className="mt-1.5 font-mono text-[15px] font-semibold text-heading tabular-nums">
                           {formatMoney(book.hardCopyPriceUgx!, currency, ugxPerUsd)}
                         </p>
                         <p
@@ -393,11 +391,11 @@ export function BookDetailModal({
                       </>
                     ) : (
                       <>
-                        <p className="mt-1.5 text-[13px] font-medium text-[#64748B]">
+                        <p className="mt-1.5 text-[13px] font-medium text-muted">
                           Not available
                         </p>
-                        <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#64748B]">
-                          <XCircle className="h-3 w-3 shrink-0 text-[#94A3B8]" />
+                        <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted">
+                          <XCircle className="h-3 w-3 shrink-0 text-muted/60" />
                           Digital PDF only
                         </p>
                       </>
@@ -413,14 +411,14 @@ export function BookDetailModal({
                   onClick={() => setTab('overview')}
                   className={`relative pb-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     tab === 'overview'
-                      ? 'text-[#0B1F3A]'
-                      : 'text-[#64748B] hover:text-[#0B1F3A]'
+                      ? 'text-heading'
+                      : 'text-muted hover:text-heading'
                   }`}
                 >
                   About this book
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-[#C6973F] transition-transform duration-200 origin-left ${
+                    className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-brand-accent transition-transform duration-200 origin-left ${
                       tab === 'overview' ? 'scale-x-100' : 'scale-x-0'
                     }`}
                   />
@@ -430,15 +428,15 @@ export function BookDetailModal({
                   onClick={() => setTab('preview')}
                   className={`relative pb-2.5 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     tab === 'preview'
-                      ? 'text-[#0B1F3A]'
-                      : 'text-[#64748B] hover:text-[#0B1F3A]'
+                      ? 'text-heading'
+                      : 'text-muted hover:text-heading'
                   }`}
                 >
                   <BookOpen className="h-3.5 w-3.5" />
                   Read Excerpt
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-[#C6973F] transition-transform duration-200 origin-left ${
+                    className={`absolute inset-x-0 bottom-[-1px] h-[2px] bg-brand-accent transition-transform duration-200 origin-left ${
                       tab === 'preview' ? 'scale-x-100' : 'scale-x-0'
                     }`}
                   />
@@ -447,45 +445,44 @@ export function BookDetailModal({
 
               <div className="mt-4">
                 {tab === 'overview' ? (
-                  <div className="space-y-4 text-[14px] leading-[1.68] text-[#334155]">
+                  <div className="space-y-4 text-[14px] leading-[1.68] text-body">
                     <p>{book.description}</p>
                     {book.summary && (
-                      <p className="font-serif text-[17px] italic text-[#526074] leading-relaxed border-t border-[#F0F2F5] pt-3">
+                      <p className="font-serif text-[17px] italic text-muted leading-relaxed border-t border-[#F0F2F5] pt-3">
                         {book.summary}
                       </p>
                     )}
 
-                    {/* Amazon-style Product Details Specification Grid */}
                     <div className="pt-4 border-t border-[#E6E9EF]">
-                      <h3 className="text-xs font-semibold text-[#0B1F3A] mb-3">
+                      <h3 className="text-xs font-semibold text-heading mb-3">
                         Product details
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-xs">
                         <div>
-                          <dt className="text-[#64748B]">Length</dt>
-                          <dd className="mt-0.5 font-medium text-[#0B1F3A] tabular-nums">
+                          <dt className="text-muted">Length</dt>
+                          <dd className="mt-0.5 font-medium text-heading tabular-nums">
                             {book.pages} pages
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[#64748B]">Language</dt>
-                          <dd className="mt-0.5 font-medium text-[#0B1F3A]">{book.language}</dd>
+                          <dt className="text-muted">Language</dt>
+                          <dd className="mt-0.5 font-medium text-heading">{book.language}</dd>
                         </div>
                         <div>
-                          <dt className="text-[#64748B]">Publication year</dt>
-                          <dd className="mt-0.5 font-medium text-[#0B1F3A] tabular-nums">
+                          <dt className="text-muted">Publication year</dt>
+                          <dd className="mt-0.5 font-medium text-heading tabular-nums">
                             {book.publishedYear}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[#64748B]">Publisher</dt>
-                          <dd className="mt-0.5 font-medium text-[#0B1F3A]">
+                          <dt className="text-muted">Publisher</dt>
+                          <dd className="mt-0.5 font-medium text-heading">
                             {book.isOwnPublication ? 'Wisdom Book Store' : book.author}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[#64748B]">Hard copy status</dt>
-                          <dd className="mt-0.5 font-medium text-[#0B1F3A]">
+                          <dt className="text-muted">Hard copy status</dt>
+                          <dd className="mt-0.5 font-medium text-heading">
                             {hardCopyEnabled
                               ? hardCopyInStock
                                 ? hardCopyStockCount !== null
@@ -496,8 +493,8 @@ export function BookDetailModal({
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[#64748B]">ISBN</dt>
-                          <dd className="mt-0.5 font-mono text-[#0B1F3A]">
+                          <dt className="text-muted">ISBN</dt>
+                          <dd className="mt-0.5 font-mono text-heading">
                             {book.isbn || 'Issued on print/order'}
                           </dd>
                         </div>
@@ -506,10 +503,10 @@ export function BookDetailModal({
                   </div>
                 ) : (
                   <div className="rounded-md bg-[#F7F8FA] border border-[#E6E9EF] p-5 sm:p-6">
-                    <p className="text-[11px] font-semibold text-[#9E7426] mb-3">
+                    <p className="text-[11px] font-semibold text-brand-accent-dark mb-3">
                       Preview Excerpt
                     </p>
-                    <div className="font-serif text-[17px] leading-[1.78] text-[#1E293B] whitespace-pre-line">
+                    <div className="font-serif text-[17px] leading-[1.78] text-body whitespace-pre-line">
                       {book.previewExcerpt}
                     </div>
                   </div>
@@ -517,34 +514,34 @@ export function BookDetailModal({
               </div>
             </div>
 
-            {/* Column 3: Sticky Amazon-style Buy Box */}
+            {/* Column 3: Sticky Buy Box */}
             <aside className="lg:col-span-3 lg:sticky lg:top-6">
               <div className="rounded-md border border-[#DCE1E8] bg-white p-5 sm:p-6 space-y-4">
                 <div>
-                  <p className="text-xs font-medium text-[#64748B]">
+                  <p className="text-xs font-medium text-muted">
                     {activeEdition === 'hard_copy' ? 'Hard Copy (Print)' : 'Digital PDF Edition'}
                   </p>
                   <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
-                    <span className="font-mono text-[26px] font-bold text-[#0B1F3A] tabular-nums tracking-tight leading-none">
+                    <span className="font-mono text-[26px] font-bold text-heading tabular-nums tracking-tight leading-none">
                       {formatMoney(unitPriceUgx, currency, ugxPerUsd)}
                     </span>
                     {hasDiscount && (
-                      <span className="font-mono text-xs text-[#94A3B8] line-through tabular-nums">
+                      <span className="font-mono text-xs text-muted/70 line-through tabular-nums">
                         {formatMoney(book.compareAtPriceUgx!, currency, ugxPerUsd)}
                       </span>
                     )}
                   </div>
                   {hasDiscount && (
-                    <p className="mt-1.5 text-xs font-medium text-[#9E7426] tabular-nums">
+                    <p className="mt-1.5 text-xs font-medium text-brand-accent-dark tabular-nums">
                       You save {formatMoney(savingsUgx, currency, ugxPerUsd)} ({discountPct}% off)
                     </p>
                   )}
-                  <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  <p className="mt-1 text-xs text-muted tabular-nums">
                     Approx. {formatMoney(unitPriceUgx, secondaryCurrency, ugxPerUsd)}
                   </p>
                 </div>
 
-                {/* Explicit Stock Status Line */}
+                {/* Explicit Stock Status Line (semantic green/amber/red preserved) */}
                 <div className="pt-3 border-t border-[#EBEEF3]">
                   {activeEdition === 'digital' ? (
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-[#166534]">
@@ -560,7 +557,7 @@ export function BookDetailModal({
                       <button
                         type="button"
                         onClick={() => setEdition('digital')}
-                        className="text-xs font-semibold text-[#0B1F3A] underline underline-offset-2 hover:text-[#9E7426] cursor-pointer"
+                        className="text-xs font-semibold text-heading underline underline-offset-2 hover:text-brand-accent-dark cursor-pointer"
                       >
                         Switch to Digital PDF instead
                       </button>
@@ -580,16 +577,15 @@ export function BookDetailModal({
                     </p>
                   )}
 
-                  {/* Delivery / Fulfillment note */}
-                  <div className="mt-3 space-y-2 text-xs text-[#526074] leading-relaxed">
+                  <div className="mt-3 space-y-2 text-xs text-body leading-relaxed">
                     {activeEdition === 'hard_copy' ? (
                       <>
                         <p className="flex items-start gap-2">
-                          <Store className="h-3.5 w-3.5 text-[#9E7426] shrink-0 mt-0.5" />
+                          <Store className="h-3.5 w-3.5 text-brand-accent-dark shrink-0 mt-0.5" />
                           <span>Free pickup in Kampala</span>
                         </p>
                         <p className="flex items-start gap-2">
-                          <Truck className="h-3.5 w-3.5 text-[#9E7426] shrink-0 mt-0.5" />
+                          <Truck className="h-3.5 w-3.5 text-brand-accent-dark shrink-0 mt-0.5" />
                           <span>
                             {hardCopyDeliveryFeeUgx > 0
                               ? `Delivery available (${formatMoney(hardCopyDeliveryFeeUgx, currency, ugxPerUsd)})`
@@ -599,7 +595,7 @@ export function BookDetailModal({
                       </>
                     ) : (
                       <p className="flex items-start gap-2">
-                        <FileText className="h-3.5 w-3.5 text-[#9E7426] shrink-0 mt-0.5" />
+                        <FileText className="h-3.5 w-3.5 text-brand-accent-dark shrink-0 mt-0.5" />
                         <span>
                           Private {linkExpiryHours}h PDF download link delivered immediately after payment.
                         </span>
@@ -608,17 +604,16 @@ export function BookDetailModal({
                   </div>
                 </div>
 
-                {/* Quantity Picker */}
                 {!isSelectedUnavailable && (
                   <div className="flex items-center justify-between gap-3 pt-1">
-                    <label htmlFor="pdp-qty" className="text-xs font-medium text-[#334155]">
+                    <label htmlFor="pdp-qty" className="text-xs font-medium text-body">
                       Quantity
                     </label>
                     <select
                       id="pdp-qty"
                       value={safeQty}
                       onChange={(e) => setQuantity(Number(e.target.value))}
-                      className="rounded-md border border-[#DCE1E8] bg-[#F7F8FA] px-3 py-1.5 text-sm font-medium text-[#0B1F3A] tabular-nums focus:outline-none focus:border-[#0B1F3A]"
+                      className="rounded-md border border-[#DCE1E8] bg-[#F7F8FA] px-3 py-1.5 text-sm font-medium text-heading tabular-nums focus:outline-none focus:border-brand-primary"
                     >
                       {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>
@@ -630,15 +625,14 @@ export function BookDetailModal({
                 )}
 
                 {safeQty > 1 && !isSelectedUnavailable && (
-                  <div className="flex items-center justify-between text-xs text-[#526074] tabular-nums">
+                  <div className="flex items-center justify-between text-xs text-muted tabular-nums">
                     <span>Subtotal ({safeQty})</span>
-                    <span className="font-semibold text-[#0B1F3A]">
+                    <span className="font-semibold text-heading">
                       {formatMoney(totalSelectedUgx, currency, ugxPerUsd)}
                     </span>
                   </div>
                 )}
 
-                {/* Primary Amazon-style Two-Button Stack */}
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
@@ -647,9 +641,9 @@ export function BookDetailModal({
                       onAddToCart(book, activeEdition, safeQty);
                       onClose();
                     }}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#132D52] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-3 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
-                    <ShoppingBag className="h-4 w-4 text-[#D8AF5E]" />
+                    <ShoppingBag className="h-4 w-4 text-brand-accent-light" />
                     <span>Add to Bag</span>
                   </button>
 
@@ -657,7 +651,7 @@ export function BookDetailModal({
                     type="button"
                     disabled={isSelectedUnavailable}
                     onClick={() => onBuyNow(book, activeEdition, safeQty)}
-                    className="w-full inline-flex items-center justify-center rounded-md bg-[#C6973F] px-4 py-3 text-sm font-semibold text-[#0B1F3A] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    className="w-full inline-flex items-center justify-center rounded-md bg-brand-accent px-4 py-3 text-sm font-semibold text-brand-primary-deep hover:bg-brand-accent-light active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     {isSelectedUnavailable
                       ? 'Unavailable'
@@ -667,15 +661,14 @@ export function BookDetailModal({
                   </button>
                 </div>
 
-                {/* Seller & Payment Trust Block */}
-                <div className="pt-3 border-t border-[#EBEEF3] space-y-2 text-[11.5px] text-[#64748B]">
+                <div className="pt-3 border-t border-[#EBEEF3] space-y-2 text-[11.5px] text-muted">
                   <p className="flex items-center justify-between gap-2">
                     <span>Sold by</span>
-                    <span className="font-medium text-[#0B1F3A]">Wisdom Book Store</span>
+                    <span className="font-medium text-heading">Wisdom Book Store</span>
                   </p>
                   <p className="flex items-center justify-between gap-2">
                     <span>Hard copy</span>
-                    <span className="font-medium text-[#0B1F3A]">
+                    <span className="font-medium text-heading">
                       {hardCopyEnabled
                         ? hardCopyInStock
                           ? 'Available'
@@ -684,11 +677,11 @@ export function BookDetailModal({
                     </span>
                   </p>
                   <p className="flex items-start gap-2 pt-1.5 leading-relaxed">
-                    <Lock className="h-3.5 w-3.5 text-[#9E7426] shrink-0 mt-0.5" />
+                    <Lock className="h-3.5 w-3.5 text-brand-accent-dark shrink-0 mt-0.5" />
                     <span>Secure checkout: MTN MoMo, Airtel Money, Visa & Mastercard.</span>
                   </p>
                   <p className="flex items-start gap-2 leading-relaxed">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#9E7426] shrink-0 mt-0.5" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-accent-dark shrink-0 mt-0.5" />
                     <span>Server-verified payment via Flutterwave.</span>
                   </p>
                 </div>
@@ -696,14 +689,13 @@ export function BookDetailModal({
             </aside>
           </div>
 
-          {/* Bottom Strip: More from Wisdom Book Store */}
           {relatedBooks.length > 0 && onSelectBook && (
             <section className="border-t border-[#E6E9EF] bg-[#F7F8FA] px-5 sm:px-7 lg:px-9 py-7">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-serif text-2xl font-semibold text-heading">
                   More Books You May Like
                 </h2>
-                <span className="text-xs text-[#64748B] tabular-nums">
+                <span className="text-xs text-muted tabular-nums">
                   {relatedBooks.length} more {relatedBooks.length === 1 ? 'title' : 'titles'}
                 </span>
               </div>
@@ -717,22 +709,22 @@ export function BookDetailModal({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectBook(item)}
-                      className="flex items-center gap-3.5 rounded-md border border-[#E6E9EF] bg-white p-3 text-left hover:border-[#0B1F3A]/40 hover:shadow-sm transition-all cursor-pointer group"
+                      className="flex items-center gap-3.5 rounded-md border border-[#E6E9EF] bg-white p-3 text-left hover:border-brand-primary/40 hover:shadow-sm transition-all cursor-pointer group"
                     >
                       <div className="h-20 w-16 shrink-0 rounded-[2px] overflow-hidden book-edition-shadow">
                         <BookCover book={item} className="h-full w-full" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-serif text-[16px] font-semibold text-[#0B1F3A] leading-snug line-clamp-2 group-hover:text-[#9E7426] transition-colors">
+                        <p className="font-serif text-[16px] font-semibold text-heading leading-snug line-clamp-2 group-hover:text-brand-accent-dark transition-colors">
                           {item.title}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#64748B] truncate">{item.author}</p>
+                        <p className="mt-0.5 text-xs text-muted truncate">{item.author}</p>
                         <div className="mt-1.5 flex items-center gap-2 text-xs">
-                          <span className="font-semibold text-[#0B1F3A] tabular-nums">
+                          <span className="font-semibold text-heading tabular-nums">
                             {formatMoney(item.priceUgx, currency, ugxPerUsd)}
                           </span>
                           <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="text-[11px] text-[#64748B] truncate">
+                          <span className="text-[11px] text-muted truncate">
                             {itemHasHardCopy
                               ? itemHcInStock
                                 ? 'Hard copy in stock'
