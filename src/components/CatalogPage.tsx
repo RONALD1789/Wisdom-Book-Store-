@@ -89,10 +89,10 @@ export function CatalogPage({
         : 'sm:grid-cols-2 lg:grid-cols-4 gap-6';
 
   return (
-    <div className="bg-[#F7F8FA] min-h-[70vh]">
+    <div className="catalog-page bg-[#F7F8FA] min-h-[70vh]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         {/* Editorial Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#DCE1E8] pb-9">
+        <div className="catalog-page__intro flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#DCE1E8] pb-9">
           <div className="max-w-2xl">
             <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-accent-dark">
               <span className="h-px w-8 bg-brand-accent" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function CatalogPage({
         </div>
 
         {/* Search & Filter Toolbar */}
-        <div className="mt-7 flex flex-col lg:flex-row gap-3.5">
+        <div className="catalog-page__toolbar mt-7 flex flex-col lg:flex-row gap-3.5">
           <div className="relative flex-1">
             <Search className="h-4 w-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input

@@ -43,7 +43,7 @@ export function BookCard({
     book.hardCopyStock <= 5;
 
   return (
-    <article className="group flex flex-col bg-white border border-[#E6E9EF] rounded-md overflow-hidden transition-all duration-200 ease-editorial hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_color-mix(in_srgb,var(--brand-primary)_16%,transparent)]">
+    <article className="book-card group flex flex-col bg-white border border-[#E6E9EF] rounded-md overflow-hidden transition-all duration-200 ease-editorial hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_color-mix(in_srgb,var(--brand-primary)_16%,transparent)]">
       {/* Gallery mat framing the book edition */}
       <button
         type="button"

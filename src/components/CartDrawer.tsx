@@ -117,13 +117,13 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end"
+      className="cart-drawer-shell fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="Shopping bag"
     >
       <div className="fixed inset-0 bg-brand-primary-deep/65 backdrop-blur-xs" onClick={onClose} />
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
+      <aside className="cart-drawer relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-5">
           <div className="flex items-baseline gap-2.5">
@@ -243,7 +243,7 @@ export function CartDrawer({
 
         {/* Summary & Checkout */}
         {items.length > 0 && (
-          <div className="border-t border-[#E6E9EF] bg-[#F7F8FA] px-6 py-5 space-y-4">
+          <div className="cart-drawer__summary border-t border-[#E6E9EF] bg-[#F7F8FA] px-6 py-5 space-y-4">
             <div>
               <div className="flex gap-2">
                 <div className="relative flex-1">

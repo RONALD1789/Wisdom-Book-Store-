@@ -35,7 +35,7 @@ export function Footer({
   ].filter((s): s is { label: string; href: string } => Boolean(s.href));
 
   return (
-    <footer className="relative bg-brand-primary text-on-dark border-t border-brand-accent/40">
+    <footer className="store-footer relative bg-brand-primary text-on-dark border-t border-brand-accent/40">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
           {/* Publisher Colophon Column */}
