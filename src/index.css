@@ -1024,3 +1024,142 @@
     gap: 0.75rem 1.1rem;
   }
 }
+
+
+/* Responsive account and admin refinements */
+@layer components {
+  .account-page__header > div:first-child,
+  .account-order-card > div:first-child > div {
+    min-width: 0;
+  }
+
+  .account-page__header h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .account-order-card p,
+  .account-order-item p {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-dashboard__tabs {
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
+  }
+
+  .admin-dashboard__panel,
+  .admin-dashboard > div {
+    min-width: 0;
+  }
+
+  .admin-dashboard table {
+    min-width: 700px;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .admin-dashboard [class*="overflow-x-auto"] {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd2dc transparent;
+  }
+
+  .admin-dashboard [class*="overflow-x-auto"] th,
+  .admin-dashboard [class*="overflow-x-auto"] td {
+    white-space: nowrap;
+  }
+
+  .admin-dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .admin-dashboard select,
+  .admin-dashboard textarea {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.65rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .account-page {
+    padding-inline: 1rem;
+    gap: 2rem;
+  }
+
+  .account-page__header {
+    gap: 1rem;
+  }
+
+  .account-page__header > button {
+    min-height: 42px;
+  }
+
+  .account-order-card > div:first-child {
+    align-items: flex-start;
+  }
+
+  .account-order-card > div:first-child > div:last-child {
+    text-align: left;
+  }
+
+  .account-order-item {
+    align-items: stretch;
+  }
+
+  .account-order-item > div:last-child {
+    width: 100%;
+  }
+
+  .account-order-item a,
+  .account-order-item button {
+    justify-content: center;
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .admin-dashboard {
+    border-radius: 0;
+    padding-inline: 0.75rem;
+  }
+
+  .admin-dashboard__tabs {
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    scroll-snap-type: x proximity;
+  }
+
+  .admin-dashboard__tabs button {
+    scroll-snap-align: start;
+    min-height: 42px;
+  }
+
+  .admin-dashboard__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-dashboard__panel {
+    padding: 1rem;
+  }
+
+  .admin-dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .admin-dashboard select,
+  .admin-dashboard textarea {
+    font-size: 16px;
+  }
+
+  .admin-dashboard [class*="grid-cols-2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-dashboard__stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-dashboard__tabs {
+    scroll-behavior: auto;
+  }
+}

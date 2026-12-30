@@ -304,7 +304,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -343,11 +343,13 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
             </p>
             <form onSubmit={handleGuestLookup} className="mt-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-body mb-1">
+                <label htmlFor="guest-order-reference" className="block text-xs font-semibold text-body mb-1">
                   Order Reference
                 </label>
                 <input
+                  id="guest-order-reference"
                   type="text"
+                  autoComplete="off"
                   required
                   value={lookupRef}
                   onChange={(e) => setLookupRef(e.target.value.toUpperCase())}
@@ -356,11 +358,13 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-body mb-1">
+                <label htmlFor="guest-order-email" className="block text-xs font-semibold text-body mb-1">
                   Purchase Email
                 </label>
                 <input
+                  id="guest-order-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={lookupEmail}
                   onChange={(e) => setLookupEmail(e.target.value)}
@@ -368,7 +372,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                   className="w-full rounded-md border border-[#DCE1E8] px-3 py-2.5 text-sm text-heading focus:outline-none focus:border-brand-primary"
                 />
               </div>
-              {lookupError && <p className="text-xs text-red-600">{lookupError}</p>}
+              {lookupError && <p role="alert" className="text-xs text-red-600">{lookupError}</p>}
               <button
                 type="submit"
                 disabled={lookupBusy}
@@ -388,18 +392,22 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
             >
               <h2 className="font-serif text-2xl font-semibold text-heading">Account Details</h2>
               <div>
-                <label className="block text-xs font-semibold text-body mb-1">Email</label>
+                <label htmlFor="account-email" className="block text-xs font-semibold text-body mb-1">Email</label>
                 <input
+                  id="account-email"
                   type="email"
+                  autoComplete="email"
                   disabled
                   value={user.email || ''}
                   className="w-full rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-3 py-2 text-sm text-muted"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-body mb-1">Full Name</label>
+                <label htmlFor="account-full-name" className="block text-xs font-semibold text-body mb-1">Full Name</label>
                 <input
+                  id="account-full-name"
                   type="text"
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Your name"
@@ -407,11 +415,13 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-body mb-1">
+                <label htmlFor="account-phone" className="block text-xs font-semibold text-body mb-1">
                   Phone Number
                 </label>
                 <input
+                  id="account-phone"
                   type="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0792 335 383"
