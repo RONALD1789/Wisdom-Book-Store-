@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -78,6 +78,7 @@ export function CheckoutModal({
     currency: CurrencyCode;
   } | null>(null);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(initialCompletedOrder);
+  const checkoutDialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (userName && !name) setName(userName);
@@ -97,6 +98,51 @@ export function CheckoutModal({
       if (!initialCompletedOrder) setCompletedOrder(null);
     }
   }, [open, initialCompletedOrder]);
+
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const dialog = checkoutDialogRef.current;
+    const selector = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    dialog?.querySelector<HTMLElement>(selector)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (controls.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -205,6 +251,8 @@ export function CheckoutModal({
       role="dialog"
       aria-modal="true"
       aria-label="Secure checkout"
+      ref={checkoutDialogRef}
+      tabIndex={-1}
     >
       <div className="relative w-full max-w-2xl rounded-sm bg-white shadow-2xl border border-[#DCE1E8] overflow-hidden my-auto max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between bg-brand-primary px-6 py-4 text-on-dark border-b-2 border-brand-accent">
