@@ -19,6 +19,7 @@ export const DEFAULT_BRAND_THEME: BrandThemeColors = {
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const BRAND_THEME_STORAGE_KEY = 'wbs_brand_theme';
 
 export function sanitizeHexColor(value: string | undefined | null, fallback: string): string {
   const cleaned = String(value ?? '').trim();
@@ -62,7 +63,8 @@ export function applyBrandTheme(
       | 'mutedTextColor'
       | 'heroTextColor'
     >
-  > | null
+  > | null,
+  options: { persist?: boolean } = {}
 ): void {
   if (typeof document === 'undefined') return;
   const theme = resolveBrandTheme(content);
@@ -73,6 +75,15 @@ export function applyBrandTheme(
   root.setProperty('--text-body', theme.bodyTextColor);
   root.setProperty('--text-muted', theme.mutedTextColor);
   root.setProperty('--text-on-dark', theme.heroTextColor);
+
+  // Keep the last published admin palette available before React and the catalog finish loading.
+  if (options.persist !== false) {
+    try {
+      window.localStorage.setItem(BRAND_THEME_STORAGE_KEY, JSON.stringify(theme));
+    } catch {
+      // The live theme still applies when storage is unavailable.
+    }
+  }
 }
 
 /** Computes a rough WCAG relative luminance (0 = black, 1 = white) for contrast hints. */
