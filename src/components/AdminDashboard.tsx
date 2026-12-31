@@ -45,6 +45,7 @@ import {
   syncSettingsDoc,
   syncSiteContentDoc,
 } from '../lib/firestoreSync.ts';
+import { getStaticFallbackMediaUrl, resolveStaticMediaUrl } from '../lib/mediaUrl.ts';
 import {
   DEFAULT_BRAND_THEME,
   getContrastRatio,
@@ -2305,15 +2306,29 @@ export function AdminDashboard({
                     >
                       <video
                         key={contentDraft.heroVideoUrl}
-                        src={contentDraft.heroVideoUrl}
+                        src={resolveStaticMediaUrl(contentDraft.heroVideoUrl, true)}
                         autoPlay
                         loop
                         muted
                         playsInline
+                        controls
+                        preload="auto"
                         onLoadedMetadata={(e) => {
                           const v = e.currentTarget;
                           if (v.videoWidth > 0 && v.videoHeight > 0) {
                             setHeroVideoInfo({ width: v.videoWidth, height: v.videoHeight });
+                          }
+                          v.defaultMuted = true;
+                          v.muted = true;
+                          void v.play().catch(() => {});
+                        }}
+                        onError={(e) => {
+                          const v = e.currentTarget;
+                          const fallback = getStaticFallbackMediaUrl(contentDraft.heroVideoUrl);
+                          if (fallback && v.getAttribute('src') !== fallback) {
+                            v.src = fallback;
+                            v.load();
+                            void v.play().catch(() => {});
                           }
                         }}
                         className={

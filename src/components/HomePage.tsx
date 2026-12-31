@@ -4,13 +4,15 @@ import {
   BookOpen,
   Check,
   Copy,
+  Pause,
+  Play,
   Search,
   ShoppingCart,
   Star,
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
 import { hasHardCopyOption, isHardCopyInStock } from '../lib/edition.ts';
-import { getStaticFallbackMediaUrl, resolveBackendMediaUrl } from '../lib/mediaUrl.ts';
+import { getStaticFallbackMediaUrl, resolveStaticMediaUrl } from '../lib/mediaUrl.ts';
 import {
   type Book,
   type BookCategory,
@@ -64,14 +66,16 @@ export function HomePage({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFallbackCode, setCopyFallbackCode] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [heroVideoSrc, setHeroVideoSrc] = useState(() =>
-    resolveBackendMediaUrl(siteContent.heroVideoUrl || '')
-  );
+  const resolvedHeroVideoUrl = resolveStaticMediaUrl(siteContent.heroVideoUrl || '', true);
+  const [heroVideoSrc, setHeroVideoSrc] = useState(() => resolvedHeroVideoUrl);
   const [triedStaticVideoFallback, setTriedStaticVideoFallback] = useState(false);
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
-  // Skip the looping hero video on reduced-motion, data-saver and slow networks:
-  // the still hero image renders instead, which saves megabytes on mobile data.
-  const [lightMediaMode, setLightMediaMode] = useState(false);
+  // Respect explicit reduced-motion and Data Saver by pausing autoplay rather than
+  // hiding the video completely, so visitors can still start it with one tap.
+  const [prefersLightMode, setPrefersLightMode] = useState(false);
+  const [userRequestedPlay, setUserRequestedPlay] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [videoMeta, setVideoMeta] = useState<{
     width: number;
     height: number;
@@ -93,11 +97,10 @@ export function HomePage({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const connection = (navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
+      connection?: { saveData?: boolean };
     }).connection;
     const saveData = Boolean(connection?.saveData);
-    const slowNetwork = /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
-    setLightMediaMode(reducedMotion || saveData || slowNetwork);
+    setPrefersLightMode(reducedMotion || saveData);
   }, []);
 
   useEffect(() => {
@@ -116,27 +119,65 @@ export function HomePage({
   }, []);
 
   useEffect(() => {
-    setHeroVideoSrc(resolveBackendMediaUrl(siteContent.heroVideoUrl || ''));
+    setHeroVideoSrc(resolvedHeroVideoUrl);
     setTriedStaticVideoFallback(false);
     setHeroVideoFailed(false);
+    setIsVideoPlaying(false);
+    setAutoplayBlocked(false);
+    setUserRequestedPlay(false);
     setVideoMeta(null);
-  }, [siteContent.heroVideoUrl]);
+  }, [resolvedHeroVideoUrl]);
+
+  const shouldAutoPlay = !prefersLightMode || userRequestedPlay;
+
+  const attemptVideoPlay = (video: HTMLVideoElement | null) => {
+    if (!video) return;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          setIsVideoPlaying(true);
+          setAutoplayBlocked(false);
+        })
+        .catch(() => {
+          setIsVideoPlaying(false);
+          setAutoplayBlocked(true);
+        });
+    }
+  };
 
   useEffect(() => {
     const video = heroVideoRef.current;
-    if (!video || !heroVideoSrc) return;
-    video.muted = true;
-    void video.play().catch(() => {});
+    if (!video || !heroVideoSrc || !shouldAutoPlay) return;
+    attemptVideoPlay(video);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && heroVideoRef.current) {
-        heroVideoRef.current.muted = true;
-        void heroVideoRef.current.play().catch(() => {});
+      if (document.visibilityState === 'visible' && heroVideoRef.current && shouldAutoPlay) {
+        attemptVideoPlay(heroVideoRef.current);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [heroVideoSrc]);
+  }, [heroVideoSrc, shouldAutoPlay]);
+
+  const handleToggleHeroVideo = () => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+    if (video.paused || video.ended) {
+      setUserRequestedPlay(true);
+      attemptVideoPlay(video);
+    } else {
+      setUserRequestedPlay(false);
+      video.pause();
+      setIsVideoPlaying(false);
+    }
+  };
 
   const captureVideoFrameBackdrop = (video: HTMLVideoElement) => {
     const width = video.videoWidth || 0;
@@ -163,7 +204,7 @@ export function HomePage({
     }));
   };
 
-  const hasHeroVideo = !heroVideoFailed && Boolean(heroVideoSrc) && !lightMediaMode;
+  const hasHeroVideo = !heroVideoFailed && Boolean(heroVideoSrc);
   const heroVideoFitPref = siteContent.heroVideoFit || 'auto';
   const videoRatio =
     videoMeta && videoMeta.width > 0 && videoMeta.height > 0
@@ -367,11 +408,11 @@ export function HomePage({
                     key={heroVideoSrc}
                     src={heroVideoSrc}
                     poster={siteContent.heroImageUrl || undefined}
-                    autoPlay
+                    autoPlay={!prefersLightMode}
                     loop
                     muted
                     playsInline
-                    preload="metadata"
+                    preload={prefersLightMode && !userRequestedPlay ? 'metadata' : 'auto'}
                     onLoadedMetadata={(e) => {
                       const v = e.currentTarget;
                       if (v.videoWidth > 0 && v.videoHeight > 0) {
@@ -381,13 +422,31 @@ export function HomePage({
                           ambientBg: prev?.ambientBg || '',
                         }));
                       }
+                      if (shouldAutoPlay) attemptVideoPlay(v);
                     }}
                     onLoadedData={(e) => {
                       captureVideoFrameBackdrop(e.currentTarget);
+                      if (shouldAutoPlay) attemptVideoPlay(e.currentTarget);
+                    }}
+                    onCanPlay={(e) => {
+                      if (shouldAutoPlay && e.currentTarget.paused) {
+                        attemptVideoPlay(e.currentTarget);
+                      }
+                    }}
+                    onPlay={() => {
+                      setIsVideoPlaying(true);
+                      setAutoplayBlocked(false);
+                    }}
+                    onPlaying={() => {
+                      setIsVideoPlaying(true);
+                      setAutoplayBlocked(false);
+                    }}
+                    onPause={() => {
+                      setIsVideoPlaying(false);
                     }}
                     onEnded={(e) => {
                       e.currentTarget.currentTime = 0;
-                      void e.currentTarget.play().catch(() => {});
+                      attemptVideoPlay(e.currentTarget);
                     }}
                     onError={() => {
                       if (!triedStaticVideoFallback) {
@@ -395,6 +454,8 @@ export function HomePage({
                         if (staticUrl && staticUrl !== heroVideoSrc) {
                           setTriedStaticVideoFallback(true);
                           setHeroVideoSrc(staticUrl);
+                          setIsVideoPlaying(false);
+                          setAutoplayBlocked(false);
                           return;
                         }
                       }
@@ -408,6 +469,31 @@ export function HomePage({
                         : 'absolute inset-0 h-full w-full object-cover transition-opacity duration-300'
                     }
                   />
+
+                  {(!isVideoPlaying && (prefersLightMode || autoplayBlocked)) ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleHeroVideo}
+                      aria-label="Play hero video"
+                      className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-full border border-white/30 bg-brand-primary-deep/85 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-sm hover:bg-brand-primary cursor-pointer transition-colors"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      Play video
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleHeroVideo}
+                      aria-label={isVideoPlaying ? 'Pause hero video' : 'Play hero video'}
+                      className="absolute bottom-4 right-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-brand-primary-deep/75 text-white shadow-md backdrop-blur-sm hover:bg-brand-primary cursor-pointer transition-colors"
+                    >
+                      {isVideoPlaying ? (
+                        <Pause className="h-3.5 w-3.5 fill-current" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                      )}
+                    </button>
+                  )}
 
                   {!useContainVideo && (
                     <div
