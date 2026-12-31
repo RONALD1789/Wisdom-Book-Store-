@@ -485,14 +485,14 @@ export function HomePage({
         </div>
 
         {/* Amazon-style Quick Format & Availability Bar */}
-        <div className="mt-5 mb-10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="featured-collection__toolbar mt-5 mb-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Browse books by format">
             {onBrowseFormat && (
               <>
                 <button
                   type="button"
                   onClick={() => onBrowseFormat('all')}
-                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
+                  className="featured-collection__filter px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
                 >
                   All Books ({books.length})
                 </button>
@@ -513,7 +513,7 @@ export function HomePage({
               </>
             )}
           </div>
-          <p className="text-xs text-muted">
+          <p className="featured-collection__availability text-xs text-muted" role="status" aria-live="polite">
             {hardCopyInStockCount > 0
               ? `${hardCopyInStockCount} ${hardCopyInStockCount === 1 ? 'title' : 'titles'} ready in print & PDF`
               : 'Every title shows hard copy availability on its page'}
