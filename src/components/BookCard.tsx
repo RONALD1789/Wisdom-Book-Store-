@@ -3,7 +3,7 @@ import {
   CheckCircle2,
   Eye,
   FileText,
-  ShoppingBag,
+  ShoppingCart,
   Star,
   XCircle,
 } from 'lucide-react';
@@ -173,10 +173,10 @@ export function BookCard({
             <button
               type="button"
               onClick={() => onAddToCart(book)}
-              aria-label={`Add ${book.title} to shopping bag`}
+              aria-label={`Add ${book.title} to cart`}
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand-primary px-3 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
+              <ShoppingCart className="h-3.5 w-3.5 text-brand-accent-light" />
               <span>Add</span>
             </button>
           </div>
