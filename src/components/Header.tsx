@@ -118,7 +118,17 @@ export function Header({
             className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-brand-primary text-on-dark shrink-0 transition-all duration-150 hover:bg-brand-primary-hover active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
             aria-label={`Open cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
           >
-            <ShoppingCart className="h-5 w-5 text-brand-accent-light" />
+            <span className="relative inline-flex">
+              <ShoppingCart className="h-5 w-5 text-brand-accent-light" />
+              {cartCount > 0 && (
+                <span
+                  className="absolute -right-2.5 -top-2.5 inline-flex min-w-[1.2rem] h-[1.2rem] items-center justify-center rounded-full border-2 border-brand-primary bg-brand-accent-light px-1 text-[10px] font-bold leading-none text-brand-primary tabular-nums"
+                  aria-hidden="true"
+                >
+                  {cartCount > 99 ? '99+' : cartCount}
+                </span>
+              )}
+            </span>
           </button>
 
           <button
