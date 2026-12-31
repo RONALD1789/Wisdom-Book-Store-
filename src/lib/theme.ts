@@ -52,6 +52,25 @@ export function resolveBrandTheme(
   };
 }
 
+export function readSavedBrandTheme(): BrandThemeColors | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = window.localStorage.getItem(BRAND_THEME_STORAGE_KEY);
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as Partial<BrandThemeColors>;
+    return {
+      primaryColor: sanitizeHexColor(parsed.primaryColor, DEFAULT_BRAND_THEME.primaryColor),
+      accentColor: sanitizeHexColor(parsed.accentColor, DEFAULT_BRAND_THEME.accentColor),
+      headingTextColor: sanitizeHexColor(parsed.headingTextColor, DEFAULT_BRAND_THEME.headingTextColor),
+      bodyTextColor: sanitizeHexColor(parsed.bodyTextColor, DEFAULT_BRAND_THEME.bodyTextColor),
+      mutedTextColor: sanitizeHexColor(parsed.mutedTextColor, DEFAULT_BRAND_THEME.mutedTextColor),
+      heroTextColor: sanitizeHexColor(parsed.heroTextColor, DEFAULT_BRAND_THEME.heroTextColor),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function applyBrandTheme(
   content?: Partial<
     Pick<
