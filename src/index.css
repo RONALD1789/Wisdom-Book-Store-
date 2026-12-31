@@ -599,6 +599,26 @@
 }
 
 
+/* Catalogue category rail: keep long category lists usable on narrow screens. */
+@layer components {
+  .catalog-page__categories {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 1px;
+  }
+
+  .catalog-page__categories::-webkit-scrollbar {
+    display: none;
+  }
+
+  .catalog-page__categories > button {
+    flex: 0 0 auto;
+    min-height: 42px;
+  }
+}
+
 /* Catalogue and footer: consistent editorial finish across the full storefront */
 @layer components {
   .catalog-page {
