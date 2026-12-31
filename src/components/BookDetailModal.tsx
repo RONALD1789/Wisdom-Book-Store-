@@ -131,9 +131,9 @@ export function BookDetailModal({
         setReviews(data.reviews);
         setReviewSummary(data.summary);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setReviewsError(err instanceof Error ? err.message : 'Unable to load reader reviews.');
+        setReviewsError('Reader reviews are unavailable right now.');
       })
       .finally(() => {
         if (!cancelled) setReviewsLoading(false);
