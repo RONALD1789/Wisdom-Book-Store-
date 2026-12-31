@@ -218,7 +218,7 @@ function ThemeColorField({ label, description, value, fallback, onChange }: Them
     <div className="rounded-md border border-[#E2E6EC] bg-[#FAFBFC] p-3 space-y-2">
       <div>
         <div className="text-xs font-semibold text-[#0F172A]">{label}</div>
-        <div className="text-[11px] text-[#64748B]">{description}</div>
+        <div className="text-[11px] text-muted">{description}</div>
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -2153,8 +2153,8 @@ export function AdminDashboard({
 
   if (loading && !data) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-20 text-center text-sm text-[#64748B]">
-        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-3 text-[#0B1F3A]" />
+      <div className="mx-auto max-w-7xl px-4 py-20 text-center text-sm text-muted">
+        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-3 text-heading" />
         Loading administrator dashboard...
       </div>
     );
@@ -2178,17 +2178,17 @@ export function AdminDashboard({
     <div className="admin-dashboard mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-6">
       <div className="admin-dashboard__header flex flex-wrap items-end justify-between gap-4 border-b border-[#E6E9EF] pb-6">
         <div>
-          <p className="text-xs font-semibold text-[#9E7426] tracking-wide">Admin Dashboard</p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold text-[#0B1F3A]">
+          <p className="text-xs font-semibold text-brand-accent-dark tracking-wide">Admin Dashboard</p>
+          <h1 className="mt-1 font-serif text-4xl font-semibold text-heading">
             {data?.settings.storeName || 'Wisdom Book Store'} Manager
           </h1>
         </div>
         <button
           type="button"
           onClick={openCreateBook}
-          className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
         >
-          <Plus className="h-4 w-4 text-[#D8AF5E]" />
+          <Plus className="h-4 w-4 text-brand-accent-light" />
           Add New Book
         </button>
       </div>
@@ -2257,8 +2257,8 @@ export function AdminDashboard({
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'bg-white border border-[#E2E6EC] text-[#526074] hover:text-[#0B1F3A]'
+                  ? 'bg-brand-primary text-on-dark'
+                  : 'bg-white border border-[#E2E6EC] text-body hover:text-heading'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -2279,8 +2279,8 @@ export function AdminDashboard({
               { label: 'PDF Downloads', value: String(data.stats.totalDownloads) },
             ].map((kpi) => (
               <div key={kpi.label} className="admin-dashboard__stat rounded-md border border-[#E6E9EF] bg-white p-5">
-                <p className="text-xs font-medium text-[#64748B]">{kpi.label}</p>
-                <p className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#0B1F3A] tabular-nums">
+                <p className="text-xs font-medium text-muted">{kpi.label}</p>
+                <p className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-heading tabular-nums">
                   {kpi.value}
                 </p>
               </div>
@@ -2289,7 +2289,7 @@ export function AdminDashboard({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="admin-dashboard__panel lg:col-span-8 rounded-md border border-[#E6E9EF] bg-white p-6">
-              <h2 className="font-serif text-xl font-semibold text-[#0B1F3A] mb-4">
+              <h2 className="font-serif text-xl font-semibold text-heading mb-4">
                 7-Day Revenue Trend (UGX)
               </h2>
               <div className="h-64 w-full">
@@ -2302,9 +2302,9 @@ export function AdminDashboard({
                     <Area
                       type="monotone"
                       dataKey="revenueUgx"
-                      stroke="#0B1F3A"
+                      stroke="var(--brand-primary)"
                       strokeWidth={2}
-                      fill="#C6973F"
+                      fill="var(--brand-accent)"
                       fillOpacity={0.2}
                     />
                   </AreaChart>
@@ -2313,19 +2313,19 @@ export function AdminDashboard({
             </div>
 
             <div className="admin-dashboard__panel lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-              <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+              <h2 className="font-serif text-xl font-semibold text-heading">
                 Revenue by Category
               </h2>
               {data.revenueByCategory.length === 0 ? (
-                <p className="text-sm text-[#64748B]">
+                <p className="text-sm text-muted">
                   Sales breakdown will populate automatically as orders are verified.
                 </p>
               ) : (
                 <div className="space-y-3">
                   {data.revenueByCategory.map((row) => (
                     <div key={row.category} className="flex justify-between text-sm border-b border-[#F0F2F5] pb-2">
-                      <span className="text-[#334155] truncate pr-3">{row.category}</span>
-                      <span className="font-semibold text-[#0B1F3A] tabular-nums shrink-0">
+                      <span className="text-body truncate pr-3">{row.category}</span>
+                      <span className="font-semibold text-heading tabular-nums shrink-0">
                         {formatUgx(row.revenueUgx)}
                       </span>
                     </div>
@@ -2344,10 +2344,10 @@ export function AdminDashboard({
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-serif text-2xl font-semibold text-heading">
                   Website Logo
                 </h2>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Choose a PNG, JPG, or WebP logo — it uploads and saves automatically to your header and footer.
                 </p>
               </div>
@@ -2356,7 +2356,7 @@ export function AdminDashboard({
                   type="button"
                   disabled={logoUploading || contentSaving}
                   onClick={handleResetLogo}
-                  className="text-xs font-medium text-[#526074] underline hover:text-[#0B1F3A] disabled:opacity-60 cursor-pointer"
+                  className="text-xs font-medium text-body underline hover:text-heading disabled:opacity-60 cursor-pointer"
                 >
                   Reset to default logo
                 </button>
@@ -2382,7 +2382,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
               <div className="md:col-span-4 rounded-md border border-[#E2E6EC] bg-white px-4 py-4 flex flex-col gap-1.5 items-start justify-center">
-                <span className="text-[11px] font-medium text-[#64748B]">Header preview (light)</span>
+                <span className="text-[11px] font-medium text-muted">Header preview (light)</span>
                 <BrandLogo
                   variant="dark"
                   storeName={data?.settings.storeName || 'Wisdom Book Store'}
@@ -2391,8 +2391,8 @@ export function AdminDashboard({
                 />
               </div>
               <div
-                className="md:col-span-4 rounded-md border border-[#0B1F3A]/20 px-4 py-4 flex flex-col gap-1.5 items-start justify-center"
-                style={{ backgroundColor: contentDraft.primaryColor || '#0B1F3A' }}
+                className="md:col-span-4 rounded-md border border-brand-primary/20 px-4 py-4 flex flex-col gap-1.5 items-start justify-center"
+                style={{ backgroundColor: contentDraft.primaryColor || 'var(--brand-primary)' }}
               >
                 <span className="text-[11px] font-medium text-white/70">Footer preview (dark)</span>
                 <BrandLogo
@@ -2408,11 +2408,11 @@ export function AdminDashboard({
                     logoUploading ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-heading">
                     {logoUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9E7426]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-accent-dark" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                      <Upload className="h-3.5 w-3.5 text-brand-accent-dark" />
                     )}
                     {logoUploading ? 'Uploading & Saving Logo...' : 'Choose Logo Image'}
                   </span>
@@ -2437,7 +2437,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => uploadLogoImmediately(logoImageFile)}
-                    className="w-full rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                    className="w-full rounded-md bg-brand-primary px-4 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
                   >
                     Retry Upload
                   </button>
@@ -2465,7 +2465,7 @@ export function AdminDashboard({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Banner Message</label>
+                <label className="block text-xs font-semibold text-body mb-1">Banner Message</label>
                 <input
                   value={contentDraft.announcementText}
                   onChange={(e) =>
@@ -2475,7 +2475,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Banner Link Text</label>
+                <label className="block text-xs font-semibold text-body mb-1">Banner Link Text</label>
                 <input
                   value={contentDraft.announcementCta}
                   onChange={(e) =>
@@ -2502,7 +2502,7 @@ export function AdminDashboard({
                     <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
                       Brand &amp; Text Color Theme
                     </h2>
-                    <p className="mt-1 text-xs text-[#64748B]">
+                    <p className="mt-1 text-xs text-muted">
                       Every button, banner, footer, border, and storefront text color follows your exact choices live. Click Save Website Changes to publish.
                     </p>
                   </div>
@@ -2519,7 +2519,7 @@ export function AdminDashboard({
                         heroTextColor: DEFAULT_BRAND_THEME.heroTextColor,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-body hover:bg-[#F1F5F9] cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset Colors to Default
@@ -2528,7 +2528,7 @@ export function AdminDashboard({
 
                 {/* Theme Presets */}
                 <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                     Quick Presets
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -2578,7 +2578,7 @@ export function AdminDashboard({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <div className="lg:col-span-8 space-y-4">
                     <div>
-                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
                         Brand Colors
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2600,7 +2600,7 @@ export function AdminDashboard({
                     </div>
 
                     <div>
-                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
                         Text / Word Colors
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2660,7 +2660,7 @@ export function AdminDashboard({
 
                   {/* Live Storefront Preview Card */}
                   <div className="lg:col-span-4 space-y-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                       Live Preview
                     </div>
                     <div className="overflow-hidden rounded-md border border-[#DCE1E8]">
@@ -2730,7 +2730,7 @@ export function AdminDashboard({
                         </p>
                       </div>
                     </div>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-muted">
                       Stock status colors (green, amber, red) stay fixed so buyers always see clear availability.
                     </p>
                   </div>
@@ -2741,12 +2741,12 @@ export function AdminDashboard({
 
           {/* Hero Section Editor */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Homepage Hero Section
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Eyebrow Line</label>
+                <label className="block text-xs font-semibold text-body mb-1">Eyebrow Line</label>
                 <input
                   value={contentDraft.heroEyebrow}
                   onChange={(e) => setContentDraft({ ...contentDraft, heroEyebrow: e.target.value })}
@@ -2754,7 +2754,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Search Placeholder</label>
+                <label className="block text-xs font-semibold text-body mb-1">Search Placeholder</label>
                 <input
                   value={contentDraft.heroSearchPlaceholder}
                   onChange={(e) =>
@@ -2765,7 +2765,7 @@ export function AdminDashboard({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">Main Headline</label>
+              <label className="block text-xs font-semibold text-body mb-1">Main Headline</label>
               <input
                 value={contentDraft.heroTitle}
                 onChange={(e) => setContentDraft({ ...contentDraft, heroTitle: e.target.value })}
@@ -2773,7 +2773,7 @@ export function AdminDashboard({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">Subtitle</label>
+              <label className="block text-xs font-semibold text-body mb-1">Subtitle</label>
               <textarea
                 rows={2}
                 value={contentDraft.heroSubtitle}
@@ -2783,7 +2783,7 @@ export function AdminDashboard({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Primary Button</label>
+                <label className="block text-xs font-semibold text-body mb-1">Primary Button</label>
                 <input
                   value={contentDraft.heroPrimaryCta}
                   onChange={(e) => setContentDraft({ ...contentDraft, heroPrimaryCta: e.target.value })}
@@ -2791,7 +2791,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Secondary Button</label>
+                <label className="block text-xs font-semibold text-body mb-1">Secondary Button</label>
                 <input
                   value={contentDraft.heroSecondaryCta}
                   onChange={(e) =>
@@ -2801,8 +2801,8 @@ export function AdminDashboard({
                 />
               </div>
               <label className="flex flex-col gap-1 rounded-md border border-dashed border-[#94A3B8] p-2.5 text-xs cursor-pointer hover:bg-[#F8F9FB]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
-                  <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-heading">
+                  <Upload className="h-3.5 w-3.5 text-brand-accent-dark" />
                   Upload New Hero Banner
                 </span>
                 <input
@@ -2825,7 +2825,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={(e) => handleSaveSiteContent(e, 'hero')}
-                className="text-xs font-medium text-[#526074] underline hover:text-[#0B1F3A] cursor-pointer"
+                className="text-xs font-medium text-body underline hover:text-heading cursor-pointer"
               >
                 Reset to default banner image
               </button>
@@ -2835,11 +2835,11 @@ export function AdminDashboard({
             <div className="mt-4 rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A]">
-                    <Video className="h-4 w-4 text-[#9E7426]" />
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-heading">
+                    <Video className="h-4 w-4 text-brand-accent-dark" />
                     Hero Banner Video (Plays Repeatedly)
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Upload MP4, M4V, WebM, MOV, MKV, AVI, or OGV (up to 100 MB). Videos are automatically converted for every browser and adapt cleanly to portrait, square, and widescreen screens.
                   </p>
                 </div>
@@ -2859,8 +2859,8 @@ export function AdminDashboard({
               <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                 <div className="flex-1 space-y-3">
                   <label className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] bg-white p-3 text-xs cursor-pointer hover:bg-[#F8F9FB]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
-                      <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-heading">
+                      <Upload className="h-3.5 w-3.5 text-brand-accent-dark" />
                       {heroVideoUploading
                         ? 'Uploading & optimizing banner video...'
                         : 'Choose Banner Video (MP4, MOV, WebM, MKV, AVI, OGV)'}
@@ -2875,7 +2875,7 @@ export function AdminDashboard({
                       }}
                       className="text-[11px] disabled:opacity-50"
                     />
-                    <span className="text-[11px] text-[#64748B]">
+                    <span className="text-[11px] text-muted">
                       Automatically optimized for fast muted looping playback on mobile & desktop.
                     </span>
                   </label>
@@ -2883,8 +2883,8 @@ export function AdminDashboard({
                   <div className="rounded-md border border-[#E6E9EF] bg-white p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-[#0B1F3A]">Display Fit</p>
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-xs font-semibold text-heading">Display Fit</p>
+                        <p className="text-[11px] text-muted">
                           Choose how vertical, square, or widescreen videos fit inside the banner.
                         </p>
                       </div>
@@ -2905,8 +2905,8 @@ export function AdminDashboard({
                               onClick={() => void handleHeroVideoFitChange(opt.id)}
                               className={`rounded-[4px] px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
                                 active
-                                  ? 'bg-[#0B1F3A] text-white'
-                                  : 'text-[#526074] hover:text-[#0B1F3A]'
+                                  ? 'bg-brand-primary text-on-dark'
+                                  : 'text-body hover:text-heading'
                               }`}
                             >
                               {opt.label}
@@ -2924,7 +2924,7 @@ export function AdminDashboard({
                       className="overflow-hidden rounded-md border border-[#DCE1E8] w-56 h-40 relative flex items-center justify-center"
                       style={{
                         background:
-                          'radial-gradient(circle at 50% 45%, #1E3A5F 0%, #0B1F3A 80%)',
+                          'radial-gradient(circle at 50% 45%, var(--brand-primary-hover) 0%, var(--brand-primary-deep) 85%)',
                       }}
                     >
                       <video
@@ -2960,12 +2960,12 @@ export function AdminDashboard({
                             : 'h-full w-full object-contain'
                         }
                       />
-                      <span className="absolute bottom-1 right-1 rounded bg-[#0B1F3A]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="absolute bottom-1 right-1 rounded bg-brand-primary/85 px-1.5 py-0.5 text-[10px] font-semibold text-on-dark">
                         Looping
                       </span>
                     </div>
                     {heroVideoInfo && (
-                      <p className="text-[11px] text-[#526074] tabular-nums text-center">
+                      <p className="text-[11px] text-body tabular-nums text-center">
                         {heroVideoInfo.width}×{heroVideoInfo.height} ·{' '}
                         {heroVideoInfo.width / heroVideoInfo.height < 0.9
                           ? 'Vertical'
@@ -2985,15 +2985,15 @@ export function AdminDashboard({
                   aria-live="polite"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-2 font-semibold text-[#0B1F3A]">
+                    <span className="inline-flex items-center gap-2 font-semibold text-heading">
                       {heroVideoProgress.stage === 'done' ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                       ) : (
-                        <Loader2 className="h-4 w-4 animate-spin text-[#9E7426]" />
+                        <Loader2 className="h-4 w-4 animate-spin text-brand-accent-dark" />
                       )}
                       {heroVideoProgress.label}
                     </span>
-                    <span className="font-bold tabular-nums text-[#0B1F3A]">
+                    <span className="font-bold tabular-nums text-heading">
                       {heroVideoProgress.percent}%
                     </span>
                   </div>
@@ -3002,13 +3002,13 @@ export function AdminDashboard({
                       className={`h-full rounded-full transition-all duration-150 ${
                         heroVideoProgress.stage === 'done'
                           ? 'bg-emerald-600'
-                          : 'bg-gradient-to-r from-[#0B1F3A] to-[#C6973F]'
+                          : 'bg-gradient-to-r from-brand-primary to-brand-accent'
                       }`}
                       style={{ width: `${Math.min(100, Math.max(0, heroVideoProgress.percent))}%` }}
                     />
                   </div>
                   {heroVideoProgress.total > 0 && (
-                    <div className="flex items-center justify-between text-[11px] text-[#526074] tabular-nums">
+                    <div className="flex items-center justify-between text-[11px] text-body tabular-nums">
                       <span>
                         {formatFileSize(heroVideoProgress.loaded)} of{' '}
                         {formatFileSize(heroVideoProgress.total)}
@@ -3047,7 +3047,7 @@ export function AdminDashboard({
 
           {/* Trust Highlights */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Trust Highlights Strip (4 Columns)
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -3080,7 +3080,7 @@ export function AdminDashboard({
 
           {/* Section Headings */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Page &amp; Section Headings
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3099,7 +3099,7 @@ export function AdminDashboard({
                 { key: 'offersTitle' as const, label: 'Offers Page Title' },
               ].map((f) => (
                 <div key={f.key}>
-                  <label className="block text-xs font-semibold text-[#334155] mb-1">{f.label}</label>
+                  <label className="block text-xs font-semibold text-body mb-1">{f.label}</label>
                   <input
                     value={contentDraft[f.key]}
                     onChange={(e) => setContentDraft({ ...contentDraft, [f.key]: e.target.value })}
@@ -3109,7 +3109,7 @@ export function AdminDashboard({
               ))}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Offers Page Subtitle
               </label>
               <input
@@ -3124,11 +3124,11 @@ export function AdminDashboard({
 
           {/* Footer & Social Links */}
           <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Footer Text &amp; Social Links
             </h2>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Footer Description
               </label>
               <textarea
@@ -3142,7 +3142,7 @@ export function AdminDashboard({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Accepted Payments Line
                 </label>
                 <input
@@ -3154,7 +3154,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Copyright Text
                 </label>
                 <input
@@ -3168,7 +3168,7 @@ export function AdminDashboard({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">WhatsApp URL</label>
+                <label className="block text-xs font-semibold text-body mb-1">WhatsApp URL</label>
                 <input
                   value={contentDraft.whatsappUrl}
                   onChange={(e) =>
@@ -3179,7 +3179,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Facebook URL</label>
+                <label className="block text-xs font-semibold text-body mb-1">Facebook URL</label>
                 <input
                   value={contentDraft.facebookUrl}
                   onChange={(e) =>
@@ -3190,7 +3190,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Instagram URL</label>
+                <label className="block text-xs font-semibold text-body mb-1">Instagram URL</label>
                 <input
                   value={contentDraft.instagramUrl}
                   onChange={(e) =>
@@ -3207,7 +3207,7 @@ export function AdminDashboard({
             <button
               type="submit"
               disabled={contentSaving}
-              className="rounded-md bg-[#0B1F3A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+              className="rounded-md bg-brand-primary px-6 py-3 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
             >
               {contentSaving ? 'Saving Changes...' : 'Save All Website Content'}
             </button>
@@ -3222,7 +3222,7 @@ export function AdminDashboard({
             onSubmit={handleAddCategory}
             className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4 self-start"
           >
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Add Category</h2>
+            <h2 className="font-serif text-2xl font-semibold text-heading">Add Category</h2>
             <input
               required
               value={newCategoryName}
@@ -3232,7 +3232,7 @@ export function AdminDashboard({
             />
             <button
               type="submit"
-              className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+              className="w-full rounded-md bg-brand-primary py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
             >
               Add Category
             </button>
@@ -3255,11 +3255,11 @@ export function AdminDashboard({
                         onChange={(e) =>
                           setEditingCategory({ ...editingCategory, newName: e.target.value })
                         }
-                        className="flex-1 rounded border border-[#0B1F3A] px-3 py-1.5 text-sm"
+                        className="flex-1 rounded border border-brand-primary px-3 py-1.5 text-sm"
                       />
                       <button
                         type="submit"
-                        className="rounded-md bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                        className="rounded-md bg-brand-primary px-3.5 py-1.5 text-xs font-semibold text-on-dark cursor-pointer"
                       >
                         Save
                       </button>
@@ -3274,8 +3274,8 @@ export function AdminDashboard({
                   ) : (
                     <>
                       <div>
-                        <p className="font-semibold text-[#0B1F3A]">{cat}</p>
-                        <p className="text-xs text-[#64748B] tabular-nums">
+                        <p className="font-semibold text-heading">{cat}</p>
+                        <p className="text-xs text-muted tabular-nums">
                           {count} {count === 1 ? 'book' : 'books'}
                         </p>
                       </div>
@@ -3283,7 +3283,7 @@ export function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => setEditingCategory({ oldName: cat, newName: cat })}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] hover:bg-[#F8F9FB] cursor-pointer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-heading hover:bg-[#F8F9FB] cursor-pointer"
                           aria-label={`Rename ${cat}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -3313,7 +3313,7 @@ export function AdminDashboard({
             onSubmit={handleSaveTestimonial}
             className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-3.5 self-start"
           >
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               {testimonialForm.id ? 'Edit Testimonial' : 'Add Reader Testimonial'}
             </h2>
             <input
@@ -3371,7 +3371,7 @@ export function AdminDashboard({
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                className="flex-1 rounded-md bg-brand-primary py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
               >
                 {testimonialForm.id ? 'Update Testimonial' : 'Publish Testimonial'}
               </button>
@@ -3403,10 +3403,10 @@ export function AdminDashboard({
                 key={t.id}
                 className="rounded-md border border-[#E6E9EF] bg-white p-5 flex flex-col gap-3"
               >
-                <p className="font-serif text-lg text-[#0B1F3A]">“{t.quote}”</p>
+                <p className="font-serif text-lg text-heading">“{t.quote}”</p>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0F2F5] text-xs">
-                  <span className="text-[#526074]">
-                    <strong className="text-[#0B1F3A]">{t.name}</strong>
+                  <span className="text-body">
+                    <strong className="text-heading">{t.name}</strong>
                     {t.role ? ` · ${t.role}` : ''}
                     {t.location ? ` · ${t.location}` : ''}
                   </span>
@@ -3424,7 +3424,7 @@ export function AdminDashboard({
                           bookTitle: t.bookTitle || '',
                         })
                       }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-[#0B1F3A] cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DCE1E8] text-heading cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -3453,7 +3453,7 @@ export function AdminDashboard({
         const statusStyles: Record<string, string> = {
           published: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]',
           pending: 'bg-[#FFFBEB] text-[#9A5B06] border-[#FDE68A]',
-          hidden: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
+          hidden: 'bg-[#F8FAFC] text-body border-[#E2E8F0]',
         };
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -3461,8 +3461,8 @@ export function AdminDashboard({
               onSubmit={handleCreateReview}
               className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-3.5 self-start"
             >
-              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Add a Review</h2>
-              <p className="text-xs text-[#64748B] leading-relaxed">
+              <h2 className="font-serif text-2xl font-semibold text-heading">Add a Review</h2>
+              <p className="text-xs text-muted leading-relaxed">
                 Use this to publish a review on a reader&apos;s behalf, for example an in-store buyer
                 who did not check out online.
               </p>
@@ -3523,7 +3523,7 @@ export function AdminDashboard({
                 onChange={(e) => setReviewDraft({ ...reviewDraft, comment: e.target.value })}
                 className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
               />
-              <label className="flex items-center gap-2 text-xs text-[#334155]">
+              <label className="flex items-center gap-2 text-xs text-body">
                 <input
                   type="checkbox"
                   checked={reviewDraft.verifiedPurchase}
@@ -3533,7 +3533,7 @@ export function AdminDashboard({
               </label>
               <button
                 type="submit"
-                className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                className="w-full rounded-md bg-brand-primary py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
               >
                 Publish Review
               </button>
@@ -3543,8 +3543,8 @@ export function AdminDashboard({
               <div className="rounded-md border border-[#E6E9EF] bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Reader Reviews</h2>
-                    <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                    <h2 className="font-serif text-2xl font-semibold text-heading">Reader Reviews</h2>
+                    <p className="mt-1 text-xs text-muted tabular-nums">
                       {allReviews.length} total · {pendingCount} awaiting approval
                     </p>
                   </div>
@@ -3556,8 +3556,8 @@ export function AdminDashboard({
                         onClick={() => setReviewFilter(option)}
                         className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
                           reviewFilter === option
-                            ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                            : 'border-[#DCE1E8] text-[#475569] hover:border-[#0B1F3A]'
+                            ? 'border-brand-primary bg-brand-primary text-on-dark'
+                            : 'border-[#DCE1E8] text-body hover:border-brand-primary'
                         }`}
                       >
                         {option}
@@ -3568,7 +3568,7 @@ export function AdminDashboard({
               </div>
 
               {visibleReviews.length === 0 ? (
-                <p className="rounded-md border border-dashed border-[#DCE1E8] bg-white px-4 py-10 text-center text-xs text-[#64748B]">
+                <p className="rounded-md border border-dashed border-[#DCE1E8] bg-white px-4 py-10 text-center text-xs text-muted">
                   No reviews in this view yet.
                 </p>
               ) : (
@@ -3577,7 +3577,7 @@ export function AdminDashboard({
                     <div key={review.id} className="rounded-md border border-[#E6E9EF] bg-white p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#0B1F3A]">
+                          <p className="text-sm font-semibold text-heading">
                             {review.customerName}
                             {review.verifiedPurchase && (
                               <span className="ml-2 rounded-full bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-semibold text-[#166534]">
@@ -3585,12 +3585,12 @@ export function AdminDashboard({
                               </span>
                             )}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">
+                          <p className="mt-0.5 text-[11px] text-muted">
                             {review.customerEmailMasked} · {review.bookTitle}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="flex items-center gap-0.5 text-[#C6973F]">
+                          <span className="flex items-center gap-0.5 text-brand-accent">
                             {Array.from({ length: 5 }).map((_, i) => (
                               <Star
                                 key={i}
@@ -3607,11 +3607,11 @@ export function AdminDashboard({
                       </div>
 
                       {review.title && (
-                        <p className="mt-2 font-serif text-[15px] font-semibold text-[#0B1F3A]">
+                        <p className="mt-2 font-serif text-[15px] font-semibold text-heading">
                           {review.title}
                         </p>
                       )}
-                      <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-[#334155]">
+                      <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-body">
                         {review.comment}
                       </p>
 
@@ -3621,7 +3621,7 @@ export function AdminDashboard({
                             type="button"
                             disabled={reviewBusyId === review.id}
                             onClick={() => handleSetReviewStatus(review.id, 'published')}
-                            className="rounded-md bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#132D52] disabled:opacity-50 cursor-pointer"
+                            className="rounded-md bg-brand-primary px-3 py-1.5 text-[11px] font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-50 cursor-pointer"
                           >
                             Publish
                           </button>
@@ -3631,7 +3631,7 @@ export function AdminDashboard({
                             type="button"
                             disabled={reviewBusyId === review.id}
                             onClick={() => handleSetReviewStatus(review.id, 'hidden')}
-                            className="rounded-md border border-[#DCE1E8] px-3 py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#0B1F3A] disabled:opacity-50 cursor-pointer"
+                            className="rounded-md border border-[#DCE1E8] px-3 py-1.5 text-[11px] font-semibold text-body hover:border-brand-primary disabled:opacity-50 cursor-pointer"
                           >
                             Hide
                           </button>
@@ -3672,7 +3672,7 @@ export function AdminDashboard({
               }}
             />
           ) : (
-            <div className="rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-4 py-3 text-xs text-[#526074]">
+            <div className="rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-4 py-3 text-xs text-body">
               Google Sheets sync and PDF/cover uploads require the store server connection. Book
               details, prices, descriptions, and flags can still be edited directly in Cloud Mode.
             </div>
@@ -3680,7 +3680,7 @@ export function AdminDashboard({
 
           <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+            <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-body">
               <tr>
                 <th className="px-4 py-3">Book</th>
                 <th className="px-4 py-3">Category</th>
@@ -3697,27 +3697,27 @@ export function AdminDashboard({
                 return (
                   <tr key={book.id} className="hover:bg-[#F8F9FB]">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0B1F3A]">{book.title}</p>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="font-semibold text-heading">{book.title}</p>
+                      <p className="text-xs text-muted">
                         {book.author} · {book.format} · {book.publishedYear}
                       </p>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#526074]">{book.category}</td>
-                    <td className="px-4 py-3 font-medium tabular-nums text-[#0B1F3A]">
-                      <p>{formatUgx(book.priceUgx)} <span className="text-[11px] font-normal text-[#64748B]">PDF</span></p>
+                    <td className="px-4 py-3 text-xs text-body">{book.category}</td>
+                    <td className="px-4 py-3 font-medium tabular-nums text-heading">
+                      <p>{formatUgx(book.priceUgx)} <span className="text-[11px] font-normal text-muted">PDF</span></p>
                       {book.hardCopyEnabled && typeof book.hardCopyPriceUgx === 'number' && book.hardCopyPriceUgx >= 1000 && (
-                        <p className="text-[11px] font-medium text-[#9E7426] mt-0.5">
+                        <p className="text-[11px] font-medium text-brand-accent-dark mt-0.5">
                           {formatUgx(book.hardCopyPriceUgx)} Print
                           {typeof book.hardCopyStock === 'number' ? ` · ${book.hardCopyStock} left` : ''}
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#526074] tabular-nums">
+                    <td className="px-4 py-3 text-xs text-body tabular-nums">
                       {book.hasPdf
                         ? `Protected (${Math.max(1, Math.round((book.pdfSizeBytes || 0) / 1024))} KB)`
                         : 'None'}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[#0B1F3A]">
+                    <td className="px-4 py-3 text-right tabular-nums text-heading">
                       {book.downloadCount}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -3735,7 +3735,7 @@ export function AdminDashboard({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setConfirmDeleteBookId(null)}
-                            className="inline-flex items-center rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-[#526074] hover:bg-white cursor-pointer"
+                            className="inline-flex items-center rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-body hover:bg-white cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -3748,7 +3748,7 @@ export function AdminDashboard({
                               setConfirmDeleteBookId(null);
                               openEditBook(book);
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F4F6FA] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] bg-white px-2.5 py-1.5 text-xs font-semibold text-heading hover:bg-brand-primary-tint cursor-pointer"
                             aria-label={`Edit ${book.title}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -3779,10 +3779,10 @@ export function AdminDashboard({
       {tab === 'orders' && data && (
         <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           {data.orders.length === 0 ? (
-            <p className="p-10 text-center text-sm text-[#64748B]">No orders recorded yet.</p>
+            <p className="p-10 text-center text-sm text-muted">No orders recorded yet.</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-body">
                 <tr>
                   <th className="px-4 py-3">Reference</th>
                   <th className="px-4 py-3">Customer &amp; Delivery</th>
@@ -3797,19 +3797,19 @@ export function AdminDashboard({
                 {data.orders.map((order) => (
                   <tr key={order.id} className="hover:bg-[#F8F9FB] align-top">
                     <td className="px-4 py-3">
-                      <p className="font-mono text-xs font-semibold text-[#0B1F3A]">{order.txRef}</p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="font-mono text-xs font-semibold text-heading">{order.txRef}</p>
+                      <p className="text-[11px] text-muted">
                         {new Date(order.createdAt).toLocaleString()}
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-[#0B1F3A]">{order.customerName}</p>
-                      <p className="text-xs text-[#64748B]">{order.customerEmail}</p>
+                      <p className="font-medium text-heading">{order.customerName}</p>
+                      <p className="text-xs text-muted">{order.customerEmail}</p>
                       {order.customerPhone && (
-                        <p className="text-[11px] text-[#526074] font-mono">{order.customerPhone}</p>
+                        <p className="text-[11px] text-body font-mono">{order.customerPhone}</p>
                       )}
                       {order.hasHardCopy && (
-                        <p className="mt-1 text-[11px] text-[#9E7426] max-w-[220px]">
+                        <p className="mt-1 text-[11px] text-brand-accent-dark max-w-[220px]">
                           {order.deliveryMethod === 'pickup'
                             ? 'Store Pickup (Kampala)'
                             : `Deliver: ${order.deliveryAddress || ''}${order.deliveryCity ? `, ${order.deliveryCity}` : ''}`}
@@ -3817,20 +3817,20 @@ export function AdminDashboard({
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#334155] space-y-1">
+                    <td className="px-4 py-3 text-xs text-body space-y-1">
                       {order.items.map((it, idx) => (
                         <div key={`${it.bookId}-${it.edition || 'digital'}-${idx}`}>
-                          <span className="font-medium text-[#0B1F3A]">{it.title}</span>{' '}
-                          <span className="text-[#64748B]">
+                          <span className="font-medium text-heading">{it.title}</span>{' '}
+                          <span className="text-muted">
                             ({it.edition === 'hard_copy' ? 'Hard Copy' : 'PDF'} × {it.quantity})
                           </span>
                         </div>
                       ))}
                     </td>
-                    <td className="px-4 py-3 tabular-nums font-semibold text-[#0B1F3A]">
+                    <td className="px-4 py-3 tabular-nums font-semibold text-heading">
                       {order.currency} {order.chargedAmount.toLocaleString()}
                       {order.deliveryFeeUgx && order.deliveryFeeUgx > 0 ? (
-                        <span className="block text-[10px] font-normal text-[#64748B]">
+                        <span className="block text-[10px] font-normal text-muted">
                           incl. UGX {order.deliveryFeeUgx.toLocaleString()} delivery
                         </span>
                       ) : null}
@@ -3841,14 +3841,14 @@ export function AdminDashboard({
                         onChange={(e) =>
                           handleUpdateOrderStatus(order.id, e.target.value as Order['status'])
                         }
-                        className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                        className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-heading"
                       >
                         <option value="pending">pending</option>
                         <option value="paid">paid</option>
                         <option value="failed">failed</option>
                         <option value="refunded">refunded</option>
                       </select>
-                      <p className="mt-1 text-[10px] text-[#64748B]">{order.emailStatus}</p>
+                      <p className="mt-1 text-[10px] text-muted">{order.emailStatus}</p>
                     </td>
                     <td className="px-4 py-3">
                       {order.hasHardCopy ? (
@@ -3864,7 +3864,7 @@ export function AdminDashboard({
                               e.target.value as NonNullable<Order['fulfillmentStatus']>
                             )
                           }
-                          className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                          className="rounded border border-[#DCE1E8] bg-white px-2 py-1 text-xs font-semibold text-heading"
                         >
                           <option value="pending">Pending</option>
                           <option value="ready_for_pickup">Ready for pickup</option>
@@ -3880,7 +3880,7 @@ export function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => handleResendReceipt(order.id)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-[#0B1F3A] hover:bg-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] px-2.5 py-1.5 text-xs font-medium text-heading hover:bg-white cursor-pointer"
                         >
                           <Mail className="h-3 w-3" />
                           Resend
@@ -3902,7 +3902,7 @@ export function AdminDashboard({
             onSubmit={handleCreateCoupon}
             className="lg:col-span-4 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4 self-start"
           >
-            <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">Create Promo Code</h2>
+            <h2 className="font-serif text-xl font-semibold text-heading">Create Promo Code</h2>
             <input
               required
               placeholder="Code (e.g. EASTER20)"
@@ -3964,7 +3964,7 @@ export function AdminDashboard({
             </div>
             <button
               type="submit"
-              className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+              className="w-full rounded-md bg-brand-primary py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
             >
               Create Discount
             </button>
@@ -3977,10 +3977,10 @@ export function AdminDashboard({
                 className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#E6E9EF] bg-white p-5"
               >
                 <div>
-                  <p className="font-mono text-sm font-bold text-[#0B1F3A]">
+                  <p className="font-mono text-sm font-bold text-heading">
                     {c.code} · {c.title}
                   </p>
-                  <p className="text-xs text-[#64748B] mt-0.5 tabular-nums">
+                  <p className="text-xs text-muted mt-0.5 tabular-nums">
                     {c.discountType === 'percent'
                       ? `${c.discountValue}% off`
                       : `${formatUgx(c.discountValue)} off`}
@@ -3993,8 +3993,8 @@ export function AdminDashboard({
                     onClick={() => handleToggleCoupon(c)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                       c.active
-                        ? 'border border-[#0B1F3A] text-[#0B1F3A]'
-                        : 'bg-[#F1F5F9] text-[#64748B]'
+                        ? 'border border-brand-primary text-heading'
+                        : 'bg-[#F1F5F9] text-muted'
                     }`}
                   >
                     {c.active ? 'Active' : 'Paused'}
@@ -4017,12 +4017,12 @@ export function AdminDashboard({
       {tab === 'customers' && data && (
         <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           {data.customers.length === 0 ? (
-            <p className="p-10 text-center text-sm text-[#64748B]">
+            <p className="p-10 text-center text-sm text-muted">
               Customers will appear here after their first order.
             </p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-body">
                 <tr>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Email</th>
@@ -4034,11 +4034,11 @@ export function AdminDashboard({
               <tbody className="divide-y divide-[#F0F2F5]">
                 {data.customers.map((c) => (
                   <tr key={c.email}>
-                    <td className="px-4 py-3 font-medium text-[#0B1F3A]">{c.name}</td>
-                    <td className="px-4 py-3 text-[#526074]">{c.email}</td>
-                    <td className="px-4 py-3 text-[#526074] tabular-nums">{c.phone || '—'}</td>
+                    <td className="px-4 py-3 font-medium text-heading">{c.name}</td>
+                    <td className="px-4 py-3 text-body">{c.email}</td>
+                    <td className="px-4 py-3 text-body tabular-nums">{c.phone || '—'}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{c.ordersCount}</td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0B1F3A]">
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-heading">
                       {formatUgx(c.totalSpentUgx)}
                     </td>
                   </tr>
@@ -4053,12 +4053,12 @@ export function AdminDashboard({
       {tab === 'downloads' && data && (
         <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           {data.downloadLogs.length === 0 ? (
-            <p className="p-10 text-center text-sm text-[#64748B]">
+            <p className="p-10 text-center text-sm text-muted">
               No protected PDF downloads logged yet.
             </p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-[#526074]">
+              <thead className="border-b border-[#E6E9EF] bg-[#F8F9FB] text-xs font-semibold text-body">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Book</th>
@@ -4070,13 +4070,13 @@ export function AdminDashboard({
               <tbody className="divide-y divide-[#F0F2F5]">
                 {data.downloadLogs.map((log) => (
                   <tr key={log.id}>
-                    <td className="px-4 py-3 text-xs text-[#64748B] tabular-nums">
+                    <td className="px-4 py-3 text-xs text-muted tabular-nums">
                       {new Date(log.downloadedAt).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 font-medium text-[#0B1F3A]">{log.bookTitle}</td>
-                    <td className="px-4 py-3 text-[#526074]">{log.customerEmail}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">···{log.tokenLast4}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">{log.ipHint}</td>
+                    <td className="px-4 py-3 font-medium text-heading">{log.bookTitle}</td>
+                    <td className="px-4 py-3 text-body">{log.customerEmail}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted">···{log.tokenLast4}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted">{log.ipHint}</td>
                   </tr>
                 ))}
               </tbody>
@@ -4092,12 +4092,12 @@ export function AdminDashboard({
             onSubmit={handleSaveSettings}
             className="lg:col-span-7 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4"
           >
-            <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-2xl font-semibold text-heading">
               Store Identity &amp; Delivery Settings
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Store Name</label>
+                <label className="block text-xs font-semibold text-body mb-1">Store Name</label>
                 <input
                   value={settingsDraft.storeName}
                   onChange={(e) => setSettingsDraft({ ...settingsDraft, storeName: e.target.value })}
@@ -4105,7 +4105,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Location</label>
+                <label className="block text-xs font-semibold text-body mb-1">Location</label>
                 <input
                   value={settingsDraft.location}
                   onChange={(e) => setSettingsDraft({ ...settingsDraft, location: e.target.value })}
@@ -4114,7 +4114,7 @@ export function AdminDashboard({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Public Support Email (optional)
               </label>
               <input
@@ -4126,13 +4126,13 @@ export function AdminDashboard({
                 placeholder="Leave blank to hide email from visitors"
                 className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
               />
-              <p className="mt-1 text-[11px] text-[#64748B]">
+              <p className="mt-1 text-[11px] text-muted">
                 Shown in the website footer. Use a separate business email or leave blank to keep your personal email private.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">MTN Number</label>
+                <label className="block text-xs font-semibold text-body mb-1">MTN Number</label>
                 <input
                   value={settingsDraft.mtnPhone}
                   onChange={(e) => setSettingsDraft({ ...settingsDraft, mtnPhone: e.target.value })}
@@ -4140,7 +4140,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Airtel Number</label>
+                <label className="block text-xs font-semibold text-body mb-1">Airtel Number</label>
                 <input
                   value={settingsDraft.airtelPhone}
                   onChange={(e) =>
@@ -4152,7 +4152,7 @@ export function AdminDashboard({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Link Expiry (Hours)
                 </label>
                 <input
@@ -4167,7 +4167,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Max Downloads
                 </label>
                 <input
@@ -4185,7 +4185,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Fallback UGX/USD
                 </label>
                 <input
@@ -4201,7 +4201,7 @@ export function AdminDashboard({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Hard Copy Delivery Fee (UGX)
               </label>
               <input
@@ -4217,13 +4217,13 @@ export function AdminDashboard({
                 }
                 className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm tabular-nums"
               />
-              <p className="mt-1 text-[11px] text-[#64748B]">
+              <p className="mt-1 text-[11px] text-muted">
                 Applied automatically when a buyer chooses doorstep delivery for printed books. Set 0 for free pickup / arranged delivery.
               </p>
             </div>
             <button
               type="submit"
-              className="rounded-md bg-[#0B1F3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+              className="rounded-md bg-brand-primary px-5 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
             >
               Save Settings
             </button>
@@ -4231,7 +4231,7 @@ export function AdminDashboard({
 
           <div className="lg:col-span-5 space-y-6">
             <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              <h2 className="font-serif text-2xl font-semibold text-heading">
                 Live Integration Checklist
               </h2>
               <div className="space-y-3 text-sm">
@@ -4253,13 +4253,13 @@ export function AdminDashboard({
                   },
                 ].map((item) => (
                   <div key={item.label} className="border-b border-[#F0F2F5] pb-3">
-                    <p className="font-semibold text-[#0B1F3A]">
+                    <p className="font-semibold text-heading">
                       {item.label} ·{' '}
-                      <span className={item.ok ? 'text-[#0F766E]' : 'text-[#9E7426]'}>
+                      <span className={item.ok ? 'text-[#0F766E]' : 'text-brand-accent-dark'}>
                         {item.ok ? 'Connected' : 'Pending'}
                       </span>
                     </p>
-                    <p className="text-xs text-[#64748B] mt-0.5">{item.hint}</p>
+                    <p className="text-xs text-muted mt-0.5">{item.hint}</p>
                   </div>
                 ))}
               </div>
@@ -4267,10 +4267,10 @@ export function AdminDashboard({
 
             <div className="rounded-md border border-[#E6E9EF] bg-white p-6 space-y-4">
               <div>
-                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-serif text-2xl font-semibold text-heading">
                   Store Collections &amp; Database
                 </h2>
-                <p className="text-xs text-[#64748B] mt-1">
+                <p className="text-xs text-muted mt-1">
                   All bookstore collections initialize automatically when the admin dashboard opens. Use the button below anytime to re-sync every collection to Firestore.
                 </p>
               </div>
@@ -4287,8 +4287,8 @@ export function AdminDashboard({
                     key={col.name}
                     className="flex items-center justify-between rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-3 py-2"
                   >
-                    <span className="font-mono font-semibold text-[#0B1F3A]">{col.name}</span>
-                    <span className="text-[#64748B] tabular-nums">{col.count}</span>
+                    <span className="font-mono font-semibold text-heading">{col.name}</span>
+                    <span className="text-muted tabular-nums">{col.count}</span>
                   </div>
                 ))}
               </div>
@@ -4299,7 +4299,7 @@ export function AdminDashboard({
                 type="button"
                 disabled={syncingCollections}
                 onClick={handleManualCollectionSync}
-                className="w-full rounded-md bg-[#0B1F3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+                className="w-full rounded-md bg-brand-primary px-4 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
               >
                 {syncingCollections ? 'Syncing Collections...' : 'Sync All Collections to Firestore'}
               </button>
@@ -4320,14 +4320,14 @@ export function AdminDashboard({
             className="relative w-full max-w-2xl rounded-lg bg-white p-6 sm:p-8 shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E6E9EF] pb-3">
-              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+              <h2 className="font-serif text-2xl font-semibold text-heading">
                 {editingBook ? 'Edit Book' : 'Add New Book'}
               </h2>
               <button
                 type="button"
                 disabled={bookSaving}
                 onClick={() => setBookModalOpen(false)}
-                className="p-1.5 text-[#526074] hover:text-[#0B1F3A] disabled:opacity-40 cursor-pointer"
+                className="p-1.5 text-body hover:text-heading disabled:opacity-40 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -4335,7 +4335,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Title</label>
+                <label className="block text-xs font-semibold text-body mb-1">Title</label>
                 <input
                   required
                   value={bookForm.title}
@@ -4344,7 +4344,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Author</label>
+                <label className="block text-xs font-semibold text-body mb-1">Author</label>
                 <input
                   required
                   value={bookForm.author}
@@ -4355,8 +4355,8 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
-                Subtitle <span className="font-normal text-[#64748B]">(Optional)</span>
+              <label className="block text-xs font-semibold text-body mb-1">
+                Subtitle <span className="font-normal text-muted">(Optional)</span>
               </label>
               <input
                 value={bookForm.subtitle}
@@ -4368,7 +4368,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Category</label>
+                <label className="block text-xs font-semibold text-body mb-1">Category</label>
                 <select
                   value={bookForm.category}
                   onChange={(e) =>
@@ -4384,7 +4384,7 @@ export function AdminDashboard({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Format</label>
+                <label className="block text-xs font-semibold text-body mb-1">Format</label>
                 <select
                   value={bookForm.format}
                   onChange={(e) =>
@@ -4400,7 +4400,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Price (UGX)</label>
+                <label className="block text-xs font-semibold text-body mb-1">Price (UGX)</label>
                 <input
                   type="number"
                   required
@@ -4411,7 +4411,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Compare-at UGX
                 </label>
                 <input
@@ -4423,7 +4423,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Pages</label>
+                <label className="block text-xs font-semibold text-body mb-1">Pages</label>
                 <input
                   type="number"
                   min={1}
@@ -4436,7 +4436,7 @@ export function AdminDashboard({
 
             {/* Hard Copy (Printed Edition) Settings */}
             <div className="rounded-md border border-[#DCE1E8] bg-[#F7F8FA] p-4 space-y-3">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-[#0B1F3A] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm font-semibold text-heading cursor-pointer">
                 <input
                   type="checkbox"
                   checked={bookForm.hardCopyEnabled}
@@ -4448,7 +4448,7 @@ export function AdminDashboard({
                       format: checked ? 'Print & PDF' : prev.format,
                     }));
                   }}
-                  className="h-4 w-4 accent-[#0B1F3A]"
+                  className="h-4 w-4 accent-brand-primary"
                 />
                 <span>Also sell a printed Hard Copy of this book</span>
               </label>
@@ -4456,7 +4456,7 @@ export function AdminDashboard({
               {bookForm.hardCopyEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-xs font-semibold text-[#334155] mb-1">
+                    <label className="block text-xs font-semibold text-body mb-1">
                       Hard Copy Price (UGX) *
                     </label>
                     <input
@@ -4472,8 +4472,8 @@ export function AdminDashboard({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#334155] mb-1">
-                      Stock Quantity <span className="font-normal text-[#64748B]">(Optional)</span>
+                    <label className="block text-xs font-semibold text-body mb-1">
+                      Stock Quantity <span className="font-normal text-muted">(Optional)</span>
                     </label>
                     <input
                       type="number"
@@ -4492,7 +4492,7 @@ export function AdminDashboard({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Language</label>
+                <label className="block text-xs font-semibold text-body mb-1">Language</label>
                 <input
                   value={bookForm.language}
                   onChange={(e) => setBookForm({ ...bookForm, language: e.target.value })}
@@ -4501,7 +4501,7 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                <label className="block text-xs font-semibold text-body mb-1">
                   Published Year
                 </label>
                 <input
@@ -4514,8 +4514,8 @@ export function AdminDashboard({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">
-                  ISBN <span className="font-normal text-[#64748B]">(Optional)</span>
+                <label className="block text-xs font-semibold text-body mb-1">
+                  ISBN <span className="font-normal text-muted">(Optional)</span>
                 </label>
                 <input
                   value={bookForm.isbn}
@@ -4527,7 +4527,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Short Summary
               </label>
               <textarea
@@ -4540,7 +4540,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Full Description
               </label>
               <textarea
@@ -4552,7 +4552,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#334155] mb-1">
+              <label className="block text-xs font-semibold text-body mb-1">
                 Preview Chapter Excerpt
               </label>
               <textarea
@@ -4566,8 +4566,8 @@ export function AdminDashboard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] p-3 text-xs hover:bg-[#F8F9FB]">
                 <label className="flex flex-col gap-1.5 cursor-pointer">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
-                    <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-heading">
+                    <Upload className="h-3.5 w-3.5 text-brand-accent-dark" />
                     Upload Protected PDF (.pdf)
                   </span>
                   <input
@@ -4600,19 +4600,19 @@ export function AdminDashboard({
                     )}
                   </div>
                 ) : editingBook?.hasPdf ? (
-                  <span className="text-[#64748B]">
+                  <span className="text-muted">
                     Current PDF protected ({formatFileSize(editingBook.pdfSizeBytes || 0)})
                   </span>
                 ) : (
-                  <span className="text-[#64748B]">
+                  <span className="text-muted">
                     Max 100 MB. Large PDFs upload safely in chunks.
                   </span>
                 )}
               </div>
 
               <label className="flex flex-col gap-1.5 rounded-md border border-dashed border-[#94A3B8] p-3 text-xs cursor-pointer hover:bg-[#F8F9FB]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A]">
-                  <Upload className="h-3.5 w-3.5 text-[#9E7426]" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-heading">
+                  <Upload className="h-3.5 w-3.5 text-brand-accent-dark" />
                   Upload Cover Image (JPG/PNG)
                 </span>
                 <input
@@ -4624,7 +4624,7 @@ export function AdminDashboard({
                 {coverFile ? (
                   <span className="text-[#0F766E]">New cover: {coverFile.name}</span>
                 ) : editingBook?.coverUrl ? (
-                  <span className="inline-flex items-center gap-2 text-[#64748B]">
+                  <span className="inline-flex items-center gap-2 text-muted">
                     <img
                       src={editingBook.coverUrl}
                       alt={editingBook.title}
@@ -4638,7 +4638,7 @@ export function AdminDashboard({
               </label>
             </div>
 
-            <div className="flex flex-wrap gap-4 text-xs text-[#334155]">
+            <div className="flex flex-wrap gap-4 text-xs text-body">
               {[
                 { key: 'isOwnPublication' as const, label: 'Wisdom Original' },
                 { key: 'featured' as const, label: 'Featured' },
@@ -4673,15 +4673,15 @@ export function AdminDashboard({
                 aria-live="polite"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-2 font-semibold text-[#0B1F3A]">
+                  <span className="inline-flex items-center gap-2 font-semibold text-heading">
                     {uploadProgress.stage === 'done' ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     ) : (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#9E7426]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-brand-accent-dark" />
                     )}
                     {uploadProgress.label}
                   </span>
-                  <span className="font-bold tabular-nums text-[#0B1F3A]">
+                  <span className="font-bold tabular-nums text-heading">
                     {uploadProgress.percent}%
                   </span>
                 </div>
@@ -4690,13 +4690,13 @@ export function AdminDashboard({
                     className={`h-full rounded-full transition-all duration-150 ${
                       uploadProgress.stage === 'done'
                         ? 'bg-emerald-600'
-                        : 'bg-gradient-to-r from-[#0B1F3A] to-[#C6973F]'
+                        : 'bg-gradient-to-r from-brand-primary to-brand-accent'
                     }`}
                     style={{ width: `${Math.min(100, Math.max(0, uploadProgress.percent))}%` }}
                   />
                 </div>
                 {uploadProgress.total > 0 && (
-                  <div className="flex items-center justify-between text-[11px] text-[#526074] tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-body tabular-nums">
                     <span>
                       {formatFileSize(uploadProgress.loaded)} of{' '}
                       {formatFileSize(uploadProgress.total)}
@@ -4730,7 +4730,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={bookSaving}
                         onClick={() => setConfirmDeleteModal(false)}
-                        className="rounded-md border border-[#DCE1E8] px-3 py-2 text-xs font-medium text-[#526074] cursor-pointer"
+                        className="rounded-md border border-[#DCE1E8] px-3 py-2 text-xs font-medium text-body cursor-pointer"
                       >
                         Keep Book
                       </button>
@@ -4755,14 +4755,14 @@ export function AdminDashboard({
                     setConfirmDeleteModal(false);
                     setBookModalOpen(false);
                   }}
-                  className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-[#526074] disabled:opacity-50 cursor-pointer"
+                  className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-body disabled:opacity-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={bookSaving}
-                  className="inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-70 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-md bg-brand-primary px-5 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-70 cursor-pointer"
                 >
                   {bookSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {bookSaving

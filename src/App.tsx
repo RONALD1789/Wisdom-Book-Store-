@@ -168,15 +168,17 @@ export default function App() {
 
   const loadCatalog = useCallback(async () => {
     const applyCatalog = (res: CatalogResponse | PublicCatalogPayload) => {
+      if (res.siteContent) {
+        // Apply the admin palette synchronously before React reveals the storefront.
+        applyBrandTheme(res.siteContent);
+        setSiteContent(res.siteContent);
+      }
       setBooks(res.books || []);
       if (Array.isArray(res.categories) && res.categories.length > 0) {
         setCategories(res.categories);
       }
       setOffers(res.offers || []);
       setTestimonials(res.testimonials || []);
-      if (res.siteContent) {
-        setSiteContent(res.siteContent);
-      }
       if (res.settings) {
         setSettings(res.settings);
         document.title = `${res.settings.storeName} — Curated Books & Instant Digital Editions`;
@@ -207,8 +209,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    applyBrandTheme(siteContent);
-  }, [siteContent]);
+    // Only apply already-saved admin colors before data arrives; never persist defaults.
+    const saved = readSavedBrandTheme();
+    if (saved) applyBrandTheme(saved, { persist: false });
+  }, []);
 
   useEffect(() => {
     loadCatalog().catch(() => {});
@@ -348,6 +352,43 @@ export default function App() {
 
   const cartCount = cart.reduce((sum, it) => sum + it.quantity, 0);
 
+  if (catalogLoading) {
+    return (
+      <ErrorBoundary>
+        <div
+          className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8FA] text-body"
+          role="status"
+          aria-live="polite"
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
+          <span className="sr-only">Loading store…</span>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (catalogError) {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] px-4">
+          <div className="max-w-lg w-full rounded-lg border border-[#E6E9EF] bg-white p-8 text-center">
+            <p className="font-serif text-2xl text-heading">{catalogError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setCatalogLoading(true);
+                loadCatalog().catch(() => {});
+              }}
+              className="mt-5 rounded-md bg-brand-primary px-5 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-body">
@@ -387,23 +428,7 @@ export default function App() {
 
         <main className="flex-1">
           <Suspense fallback={pageFallback}>
-          {catalogLoading ? (
-            <div className="flex flex-col items-center justify-center py-32 text-sm text-muted">
-              <Loader2 className="h-7 w-7 animate-spin text-brand-primary mb-3" />
-              Loading {settings.storeName}...
-            </div>
-          ) : catalogError ? (
-            <div className="mx-auto max-w-lg px-4 py-24 text-center">
-              <p className="font-serif text-2xl text-heading">{catalogError}</p>
-              <button
-                type="button"
-                onClick={() => loadCatalog()}
-                className="mt-4 rounded-md bg-brand-primary px-5 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
-              >
-                Retry
-              </button>
-            </div>
-          ) : page === 'home' ? (
+          {page === 'home' ? (
             <HomePage
               books={books}
               categories={categories}

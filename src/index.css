@@ -24,15 +24,6 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  --color-navy-950: #061224;
-  --color-navy-900: #0B1F3A;
-  --color-navy-800: #132D52;
-  --color-navy-700: #1E3E6B;
-  --color-gold-700: #87611D;
-  --color-gold-600: #9E7426;
-  --color-gold-500: #C6973F;
-  --color-gold-400: #D8AF5E;
-  --color-gold-100: #F6EEDB;
   --color-paper: #F7F8FA;
   --color-mat: #F1F2F4;
   --color-surface: #FFFFFF;
@@ -142,7 +133,7 @@
 @layer components {
   /* Keep the navigation crisp while giving it a subtle sense of depth. */
   header.sticky {
-    box-shadow: 0 5px 24px -20px rgba(11, 31, 58, 0.5);
+    box-shadow: 0 5px 24px -20px color-mix(in srgb, var(--brand-primary) 50%, transparent);
     transition: box-shadow 220ms ease, background-color 220ms ease;
   }
 
@@ -150,15 +141,15 @@
   article.group {
     border-radius: 12px;
     border-color: #e7e9ee;
-    box-shadow: 0 2px 8px -6px rgba(11, 31, 58, 0.18);
+    box-shadow: 0 2px 8px -6px color-mix(in srgb, var(--brand-primary) 18%, transparent);
     isolation: isolate;
   }
 
   article.group:hover {
     border-color: color-mix(in srgb, var(--brand-accent) 42%, #e7e9ee);
     box-shadow:
-      0 22px 42px -26px rgba(11, 31, 58, 0.34),
-      0 5px 14px -9px rgba(11, 31, 58, 0.18);
+      0 22px 42px -26px color-mix(in srgb, var(--brand-primary) 34%, transparent),
+      0 5px 14px -9px color-mix(in srgb, var(--brand-primary) 18%, transparent);
   }
 
   article.group > button:first-child {
@@ -171,8 +162,8 @@
 
   article.group .book-edition-shadow {
     box-shadow:
-      0 24px 34px -18px rgba(11, 31, 58, 0.5),
-      0 8px 14px -8px rgba(11, 31, 58, 0.24),
+      0 24px 34px -18px color-mix(in srgb, var(--brand-primary) 50%, transparent),
+      0 8px 14px -8px color-mix(in srgb, var(--brand-primary) 24%, transparent),
       inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   }
 
@@ -199,8 +190,8 @@
     position: relative;
     isolation: isolate;
     background:
-      radial-gradient(ellipse at 18% 12%, rgba(198, 151, 63, 0.14), transparent 36%),
-      linear-gradient(118deg, #07162b 0%, var(--brand-primary) 54%, #10294a 100%);
+      radial-gradient(ellipse at 18% 12%, color-mix(in srgb, var(--brand-accent) 16%, transparent), transparent 36%),
+      linear-gradient(118deg, var(--brand-primary-deep) 0%, var(--brand-primary) 54%, var(--brand-primary-hover) 100%);
   }
 
   .home-hero::after {
@@ -208,7 +199,7 @@
     position: absolute;
     inset: auto 0 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(216, 175, 94, 0.7), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand-accent-light) 70%, transparent), transparent);
     pointer-events: none;
   }
 
@@ -231,20 +222,20 @@
     line-height: 0.99;
     letter-spacing: -0.035em;
     text-wrap: balance;
-    text-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+    text-shadow: 0 8px 32px color-mix(in srgb, var(--brand-primary-deep) 36%, transparent);
   }
 
   .home-hero__copy > p {
     max-width: 34rem;
-    color: rgba(255, 255, 255, 0.78);
+    color: color-mix(in srgb, var(--text-on-dark) 82%, transparent);
     font-size: clamp(0.94rem, 1.2vw, 1.05rem);
     line-height: 1.8;
   }
 
   .home-hero__copy form {
-    border: 1px solid rgba(255, 255, 255, 0.65);
+    border: 1px solid color-mix(in srgb, var(--text-on-dark) 65%, transparent);
     border-radius: 9px;
-    box-shadow: 0 22px 48px -24px rgba(0, 0, 0, 0.72);
+    box-shadow: 0 22px 48px -24px color-mix(in srgb, var(--brand-primary-deep) 72%, transparent);
   }
 
   .home-hero__copy form:focus-within {
@@ -259,12 +250,12 @@
 
   .home-hero__copy > div:last-child > button:first-child {
     border-radius: 6px;
-    box-shadow: 0 12px 26px -14px rgba(216, 175, 94, 0.8);
+    box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--brand-accent-light) 80%, transparent);
   }
 
   .home-hero__media {
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(4, 14, 29, 0.18);
+    border-left: 1px solid color-mix(in srgb, var(--text-on-dark) 10%, transparent);
+    background: color-mix(in srgb, var(--brand-primary-deep) 36%, transparent);
   }
 
   .home-hero__media > img,
@@ -344,7 +335,7 @@
     border-radius: 10px;
     border-color: #e5e7eb;
     background: linear-gradient(180deg, #fff 0%, #fff 72%, #fdfdfc 100%);
-    box-shadow: 0 5px 18px -15px rgba(7, 22, 43, 0.42);
+    box-shadow: 0 5px 18px -15px color-mix(in srgb, var(--brand-primary) 42%, transparent);
     transition:
       transform 240ms ease,
       border-color 240ms ease,
@@ -355,8 +346,8 @@
     transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--brand-accent) 55%, #e5e7eb);
     box-shadow:
-      0 24px 42px -28px rgba(7, 22, 43, 0.46),
-      0 8px 18px -12px rgba(7, 22, 43, 0.2);
+      0 24px 42px -28px color-mix(in srgb, var(--brand-primary) 46%, transparent),
+      0 8px 18px -12px color-mix(in srgb, var(--brand-primary) 20%, transparent);
   }
 
   .featured-collection .book-card > button:first-child {
@@ -364,7 +355,7 @@
     background-color: #f3f1ed;
     background-image:
       radial-gradient(ellipse at 50% 44%, rgba(255, 255, 255, 0.98), transparent 68%),
-      linear-gradient(135deg, rgba(7, 22, 43, 0.025), transparent 55%);
+      linear-gradient(135deg, color-mix(in srgb, var(--brand-primary) 3%, transparent), transparent 55%);
   }
 
   .featured-collection .book-card > button:first-child > div {
@@ -422,7 +413,7 @@
 @layer components {
   .book-detail-panel {
     border-radius: 14px;
-    box-shadow: 0 32px 90px -34px rgba(2, 12, 27, 0.72);
+    box-shadow: 0 32px 90px -34px color-mix(in srgb, var(--brand-primary-deep) 72%, transparent);
   }
 
   .book-detail-panel > div:first-child {
@@ -431,7 +422,7 @@
 
   .book-detail-layout {
     background:
-      radial-gradient(ellipse at 13% 8%, rgba(198, 151, 63, 0.055), transparent 28%),
+      radial-gradient(ellipse at 13% 8%, color-mix(in srgb, var(--brand-accent) 6%, transparent), transparent 28%),
       #fff;
   }
 
@@ -441,7 +432,7 @@
     background-color: #f3f1ed;
     background-image:
       radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.98), transparent 65%),
-      radial-gradient(rgba(11, 31, 58, 0.055) 0.7px, transparent 0.7px);
+      radial-gradient(color-mix(in srgb, var(--brand-primary) 6%, transparent) 0.7px, transparent 0.7px);
     background-size: auto, 17px 17px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
   }
@@ -452,11 +443,11 @@
 
   .book-detail-gallery > button:first-child:hover {
     transform: translateY(-3px) rotate(-0.35deg);
-    box-shadow: 0 34px 55px -22px rgba(11, 31, 58, 0.48);
+    box-shadow: 0 34px 55px -22px color-mix(in srgb, var(--brand-primary) 48%, transparent);
   }
 
   .book-detail-layout h1 {
-    color: #0b1f3a;
+    color: var(--text-heading);
     letter-spacing: -0.04em;
   }
 
@@ -468,13 +459,13 @@
 
   .book-detail-layout [role="radiogroup"] > button[aria-checked="true"] {
     background: linear-gradient(145deg, #f8f8f7, #f2f4f7);
-    box-shadow: inset 0 0 0 1px rgba(11, 31, 58, 0.08), 0 8px 20px -16px rgba(11, 31, 58, .5);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 8%, transparent), 0 8px 20px -16px color-mix(in srgb, var(--brand-primary) 50%, transparent);
   }
 
   .book-detail-purchase__card {
     border-radius: 12px;
     border-color: #e2e5eb;
-    box-shadow: 0 18px 40px -30px rgba(11, 31, 58, 0.42);
+    box-shadow: 0 18px 40px -30px color-mix(in srgb, var(--brand-primary) 42%, transparent);
   }
 
   .book-detail-purchase__card > div:last-child button {
@@ -484,11 +475,11 @@
   }
 
   .book-detail-purchase__card > div:last-child button:first-child {
-    box-shadow: 0 10px 22px -15px rgba(11, 31, 58, 0.7);
+    box-shadow: 0 10px 22px -15px color-mix(in srgb, var(--brand-primary) 70%, transparent);
   }
 
   .book-detail-purchase__card > div:last-child button:nth-child(2) {
-    box-shadow: 0 10px 22px -15px rgba(198, 151, 63, 0.85);
+    box-shadow: 0 10px 22px -15px color-mix(in srgb, var(--brand-accent) 85%, transparent);
   }
 
   .book-detail-layout #pdp-tabs-anchor {
@@ -541,7 +532,7 @@
 @layer components {
   .cart-drawer {
     border-left-color: #e5e7eb;
-    box-shadow: -28px 0 70px -42px rgba(3, 14, 30, 0.62);
+    box-shadow: -28px 0 70px -42px color-mix(in srgb, var(--brand-primary-deep) 62%, transparent);
   }
 
   .cart-drawer > div:first-child {
@@ -570,10 +561,10 @@
 
   .cart-drawer__summary {
     background:
-      radial-gradient(ellipse at 92% 0%, rgba(198, 151, 63, 0.075), transparent 34%),
+      radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--brand-accent) 8%, transparent), transparent 34%),
       #f8f9fb;
     border-top-color: #e4e7ed;
-    box-shadow: 0 -12px 28px -28px rgba(11, 31, 58, 0.38);
+    box-shadow: 0 -12px 28px -28px color-mix(in srgb, var(--brand-primary) 38%, transparent);
   }
 
   .cart-drawer__summary input {
@@ -584,7 +575,7 @@
   .cart-drawer__summary > button {
     min-height: 48px;
     border-radius: 7px;
-    box-shadow: 0 12px 24px -17px rgba(11, 31, 58, 0.8);
+    box-shadow: 0 12px 24px -17px color-mix(in srgb, var(--brand-primary) 80%, transparent);
   }
 }
 
@@ -623,12 +614,12 @@
 @layer components {
   .catalog-page {
     background:
-      radial-gradient(ellipse at 92% 0%, rgba(198, 151, 63, 0.055), transparent 28%),
+      radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--brand-accent) 6%, transparent), transparent 28%),
       linear-gradient(180deg, #fbfbfc 0%, #f5f6f8 100%);
   }
 
   .catalog-page__intro {
-    border-bottom-color: rgba(11, 31, 58, 0.14);
+    border-bottom-color: color-mix(in srgb, var(--brand-primary) 14%, transparent);
   }
 
   .catalog-page__intro h1 {
@@ -639,12 +630,12 @@
   .catalog-page__toolbar select {
     min-height: 44px;
     border-radius: 7px;
-    box-shadow: 0 3px 12px -11px rgba(11, 31, 58, 0.4);
+    box-shadow: 0 3px 12px -11px color-mix(in srgb, var(--brand-primary) 40%, transparent);
   }
 
   .catalog-page__toolbar input:focus,
   .catalog-page__toolbar select:focus {
-    box-shadow: 0 0 0 3px rgba(198, 151, 63, 0.13);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-accent) 16%, transparent);
   }
 
   .catalog-page [role="tablist"] {
@@ -666,8 +657,8 @@
   .store-footer {
     overflow: hidden;
     background:
-      radial-gradient(ellipse at 8% 0%, rgba(198, 151, 63, 0.12), transparent 34%),
-      linear-gradient(135deg, #07162b 0%, #0b1f3a 54%, #10294a 100%);
+      radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--brand-accent) 14%, transparent), transparent 34%),
+      linear-gradient(135deg, var(--brand-primary-deep) 0%, var(--brand-primary) 54%, var(--brand-primary-hover) 100%);
   }
 
   .store-footer::before {
@@ -675,7 +666,7 @@
     position: absolute;
     inset: 0 0 auto;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(216, 175, 94, 0.78), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand-accent-light) 78%, transparent), transparent);
     pointer-events: none;
   }
 
@@ -733,7 +724,7 @@
   }
 
   .account-page__header {
-    border-bottom-color: rgba(11, 31, 58, 0.15);
+    border-bottom-color: color-mix(in srgb, var(--brand-primary) 15%, transparent);
   }
 
   .account-page__header h1 {
@@ -747,13 +738,13 @@
   .account-order-card {
     border-radius: 12px;
     border-color: #e4e7ed;
-    box-shadow: 0 12px 34px -28px rgba(11, 31, 58, 0.42);
+    box-shadow: 0 12px 34px -28px color-mix(in srgb, var(--brand-primary) 42%, transparent);
   }
 
   .account-entry-card {
     min-height: 100%;
     background:
-      radial-gradient(ellipse at 100% 0%, rgba(198, 151, 63, 0.07), transparent 38%),
+      radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--brand-accent) 7%, transparent), transparent 38%),
       #fff;
   }
 
@@ -781,7 +772,7 @@
 
   .account-order-card:hover {
     border-color: color-mix(in srgb, var(--brand-accent) 38%, #e4e7ed);
-    box-shadow: 0 18px 42px -30px rgba(11, 31, 58, 0.48);
+    box-shadow: 0 18px 42px -30px color-mix(in srgb, var(--brand-primary) 48%, transparent);
   }
 
   .account-order-item {
@@ -841,14 +832,14 @@
 @layer components {
   .admin-dashboard {
     background:
-      radial-gradient(ellipse at 96% 0%, rgba(198, 151, 63, 0.055), transparent 25%),
+      radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--brand-accent) 6%, transparent), transparent 25%),
       linear-gradient(180deg, #fbfbfc 0%, #f6f7f9 100%);
     border-radius: 14px;
   }
 
   .admin-dashboard__header {
     padding-bottom: 1.5rem;
-    border-bottom-color: rgba(11, 31, 58, 0.15);
+    border-bottom-color: color-mix(in srgb, var(--brand-primary) 15%, transparent);
   }
 
   .admin-dashboard__header h1 {
@@ -889,7 +880,7 @@
     border-radius: 11px;
     border-color: #e3e7ed;
     background: linear-gradient(145deg, #fff 0%, #fcfcfd 100%);
-    box-shadow: 0 12px 30px -27px rgba(11, 31, 58, 0.55);
+    box-shadow: 0 12px 30px -27px color-mix(in srgb, var(--brand-primary) 55%, transparent);
     transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
   }
 
@@ -898,20 +889,20 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 3px;
-    background: linear-gradient(180deg, #d8af5e, #9e7426);
-    opacity: 0.8;
+    background: linear-gradient(180deg, var(--brand-accent-light), var(--brand-accent-dark));
+    opacity: 0.85;
   }
 
   .admin-dashboard__stat:hover {
     transform: translateY(-2px);
-    border-color: rgba(198, 151, 63, 0.42);
-    box-shadow: 0 18px 34px -27px rgba(11, 31, 58, 0.65);
+    border-color: color-mix(in srgb, var(--brand-accent) 42%, transparent);
+    box-shadow: 0 18px 34px -27px color-mix(in srgb, var(--brand-primary) 65%, transparent);
   }
 
   .admin-dashboard__panel {
     border-radius: 12px;
     border-color: #e3e7ed;
-    box-shadow: 0 14px 36px -31px rgba(11, 31, 58, 0.52);
+    box-shadow: 0 14px 36px -31px color-mix(in srgb, var(--brand-primary) 52%, transparent);
   }
 
   .admin-dashboard__panel h2 {
@@ -929,7 +920,7 @@
   .admin-dashboard input:focus-visible,
   .admin-dashboard select:focus-visible,
   .admin-dashboard textarea:focus-visible {
-    outline: 3px solid rgba(198, 151, 63, 0.32);
+    outline: 3px solid color-mix(in srgb, var(--brand-accent) 32%, transparent);
     outline-offset: 2px;
   }
 }
@@ -986,7 +977,7 @@
     border-top-color: #edf0f4;
     padding-top: 0.75rem;
     padding-bottom: 1rem;
-    box-shadow: 0 18px 28px -24px rgba(11, 31, 58, 0.42);
+    box-shadow: 0 18px 28px -24px color-mix(in srgb, var(--brand-primary) 42%, transparent);
   }
 
   #store-mobile-navigation button[aria-current="page"] {
@@ -1002,7 +993,7 @@
   .catalog-page__toolbar select {
     min-height: 2.85rem;
     border-radius: 7px;
-    box-shadow: 0 1px 2px rgba(11, 31, 58, 0.025);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--brand-primary) 4%, transparent);
   }
 
   .catalog-page__toolbar input:focus,
@@ -1244,16 +1235,16 @@
     border: 1px solid #e7eaf0;
     border-radius: 10px;
     background:
-      radial-gradient(ellipse at 0% 50%, rgba(198, 151, 63, 0.055), transparent 38%),
+      radial-gradient(ellipse at 0% 50%, color-mix(in srgb, var(--brand-accent) 6%, transparent), transparent 38%),
       linear-gradient(180deg, #fff 0%, #fafbfc 100%);
-    box-shadow: 0 8px 24px -22px rgba(11, 31, 58, 0.42);
+    box-shadow: 0 8px 24px -22px color-mix(in srgb, var(--brand-primary) 42%, transparent);
   }
 
   .featured-collection__filter {
     min-height: 36px;
     border-radius: 999px;
     padding-inline: 0.9rem;
-    box-shadow: 0 1px 2px rgba(11, 31, 58, 0.035);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--brand-primary) 5%, transparent);
     transition:
       color 160ms ease,
       border-color 160ms ease,
@@ -1284,8 +1275,8 @@
     height: 7px;
     flex: 0 0 7px;
     border-radius: 50%;
-    background: #3b8b67;
-    box-shadow: 0 0 0 3px rgba(59, 139, 103, 0.1);
+    background: var(--brand-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-accent) 16%, transparent);
   }
 }
 
@@ -1365,8 +1356,8 @@
     inset: 0;
     pointer-events: none;
     background:
-      linear-gradient(180deg, rgba(7, 22, 43, 0.02) 55%, rgba(7, 22, 43, 0.18) 100%),
-      linear-gradient(90deg, rgba(7, 22, 43, 0.12), transparent 28%);
+      linear-gradient(180deg, color-mix(in srgb, var(--brand-primary-deep) 2%, transparent) 55%, color-mix(in srgb, var(--brand-primary-deep) 18%, transparent) 100%),
+      linear-gradient(90deg, color-mix(in srgb, var(--brand-primary-deep) 12%, transparent), transparent 28%);
   }
 
   .home-hero__media > video,
@@ -1396,7 +1387,7 @@
   }
 
   .home-hero__media::after {
-    background: linear-gradient(180deg, transparent 58%, rgba(7, 22, 43, 0.2) 100%);
+    background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--brand-primary-deep) 20%, transparent) 100%);
   }
 }
 

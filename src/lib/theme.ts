@@ -95,6 +95,11 @@ export function applyBrandTheme(
   root.setProperty('--text-muted', theme.mutedTextColor);
   root.setProperty('--text-on-dark', theme.heroTextColor);
 
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', theme.primaryColor);
+  }
+
   // Keep the last published admin palette available before React and the catalog finish loading.
   if (options.persist !== false) {
     try {

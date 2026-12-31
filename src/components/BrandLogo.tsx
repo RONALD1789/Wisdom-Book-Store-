@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStaticFallbackMediaUrl, resolveBackendMediaUrl } from '../lib/mediaUrl.ts';
+import { getStaticFallbackMediaUrl, resolveStaticMediaUrl } from '../lib/mediaUrl.ts';
 
 interface BrandLogoProps {
   variant?: 'light' | 'dark';
@@ -16,13 +16,13 @@ export function BrandLogo({
   accentColor,
   logoUrl = '',
 }: BrandLogoProps) {
-  const [imgSrc, setImgSrc] = useState(() => resolveBackendMediaUrl(logoUrl));
+  const [imgSrc, setImgSrc] = useState(() => resolveStaticMediaUrl(logoUrl, true));
   const [triedStaticFallback, setTriedStaticFallback] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [isWideLogo, setIsWideLogo] = useState(false);
 
   useEffect(() => {
-    setImgSrc(resolveBackendMediaUrl(logoUrl));
+    setImgSrc(resolveStaticMediaUrl(logoUrl, true));
     setTriedStaticFallback(false);
     setImgFailed(false);
     setIsWideLogo(false);

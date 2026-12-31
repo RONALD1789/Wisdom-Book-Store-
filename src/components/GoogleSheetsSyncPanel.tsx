@@ -365,14 +365,14 @@ export function GoogleSheetsSyncPanel({
     <div className="rounded-md border border-[#E6E9EF] bg-white p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="rounded-md bg-[#0B1F3A] p-2.5 text-[#D8AF5E] shrink-0">
+          <div className="rounded-md bg-brand-primary p-2.5 text-brand-accent-light shrink-0">
             <FileSpreadsheet className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif text-xl font-semibold text-heading">
               Google Sheets Book Catalog
             </h2>
-            <p className="text-xs text-[#64748B] mt-0.5 max-w-2xl">
+            <p className="text-xs text-muted mt-0.5 max-w-2xl">
               Put all your books and details into a Google Sheet so you can review and edit titles,
               prices, descriptions, and flags in a spreadsheet, then pull your edits straight back
               into the website.
@@ -404,8 +404,8 @@ export function GoogleSheetsSyncPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-[#F0F2F5]">
           <div className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-4 flex flex-col justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#0B1F3A]">Create a new spreadsheet</p>
-              <p className="text-[11px] text-[#64748B] mt-1">
+              <p className="text-xs font-semibold text-heading">Create a new spreadsheet</p>
+              <p className="text-[11px] text-muted mt-1">
                 Creates a neatly formatted sheet with all {books.length}{' '}
                 {books.length === 1 ? 'book' : 'books'}, frozen headers, and price formatting.
               </p>
@@ -414,12 +414,12 @@ export function GoogleSheetsSyncPanel({
               type="button"
               disabled={isBusy}
               onClick={() => void handleCreateSpreadsheet()}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
             >
               {busyAction === 'create' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Plus className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                <Plus className="h-3.5 w-3.5 text-brand-accent-light" />
               )}
               {busyAction === 'create'
                 ? 'Creating spreadsheet...'
@@ -432,8 +432,8 @@ export function GoogleSheetsSyncPanel({
             className="lg:col-span-7 rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-4 flex flex-col justify-between gap-3"
           >
             <div>
-              <p className="text-xs font-semibold text-[#0B1F3A]">Or link an existing spreadsheet</p>
-              <p className="text-[11px] text-[#64748B] mt-1">
+              <p className="text-xs font-semibold text-heading">Or link an existing spreadsheet</p>
+              <p className="text-[11px] text-muted mt-1">
                 Paste a Google Sheets URL or ID that your Google account has permission to edit.
               </p>
             </div>
@@ -444,12 +444,12 @@ export function GoogleSheetsSyncPanel({
                 onChange={(e) => setLinkInput(e.target.value)}
                 placeholder="https://docs.google.com/spreadsheets/d/..."
                 disabled={isBusy}
-                className="flex-1 rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-xs text-[#0B1F3A] placeholder:text-[#94A3B8] focus:border-[#0B1F3A] focus:outline-none min-w-0"
+                className="flex-1 rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-xs text-heading placeholder:text-[#94A3B8] focus:border-brand-primary focus:outline-none min-w-0"
               />
               <button
                 type="submit"
                 disabled={isBusy || !linkInput.trim()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#0B1F3A] bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F4F6FA] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-brand-primary bg-white px-4 py-2 text-xs font-semibold text-heading hover:bg-brand-primary-tint disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 {busyAction === 'link' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -466,14 +466,14 @@ export function GoogleSheetsSyncPanel({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-3.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-[#0B1F3A] truncate">
+                <p className="text-sm font-semibold text-heading truncate">
                   {googleSheet.title}
                 </p>
-                <span className="rounded bg-[#E6E9EF] px-2 py-0.5 text-[10px] font-semibold text-[#526074]">
+                <span className="rounded bg-[#E6E9EF] px-2 py-0.5 text-[10px] font-semibold text-body">
                   Tab: {googleSheet.sheetName}
                 </span>
               </div>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
+              <p className="text-[11px] text-muted mt-0.5">
                 Last synced: {formatSyncTime(googleSheet.lastSyncedAt)}
                 {googleSheet.lastDirection === 'push'
                   ? ' (Website → Sheet)'
@@ -490,21 +490,21 @@ export function GoogleSheetsSyncPanel({
                 href={googleSheet.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F4F6FA] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#DCE1E8] bg-white px-3 py-2 text-xs font-semibold text-heading hover:bg-brand-primary-tint whitespace-nowrap"
               >
-                <ExternalLink className="h-3.5 w-3.5 text-[#9E7426]" />
+                <ExternalLink className="h-3.5 w-3.5 text-brand-accent-dark" />
                 Open Spreadsheet
               </a>
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={() => setShowPushConfirm(true)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0B1F3A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-3 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer whitespace-nowrap"
               >
                 {busyAction === 'push' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ArrowUpFromLine className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                  <ArrowUpFromLine className="h-3.5 w-3.5 text-brand-accent-light" />
                 )}
                 {busyAction === 'push' ? 'Syncing...' : 'Sync Website → Sheet'}
               </button>
@@ -512,7 +512,7 @@ export function GoogleSheetsSyncPanel({
                 type="button"
                 disabled={isBusy}
                 onClick={() => void handlePreviewPull()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#C6973F] px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#B88930] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand-accent px-3 py-2 text-xs font-semibold text-brand-primary-deep hover:bg-brand-accent-dark disabled:opacity-60 cursor-pointer whitespace-nowrap"
               >
                 {busyAction === 'preview' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -525,7 +525,7 @@ export function GoogleSheetsSyncPanel({
                 type="button"
                 disabled={isBusy}
                 onClick={() => setShowUnlinkConfirm(true)}
-                className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] bg-white px-2.5 py-2 text-xs font-medium text-[#64748B] hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-[#DCE1E8] bg-white px-2.5 py-2 text-xs font-medium text-muted hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
                 title="Unlink spreadsheet"
               >
                 <Unlink className="h-3.5 w-3.5" />
@@ -534,7 +534,7 @@ export function GoogleSheetsSyncPanel({
             </div>
           </div>
 
-          <p className="text-[11px] text-[#64748B]">
+          <p className="text-[11px] text-muted">
             <strong>Tip:</strong> Edit any detail in the sheet (keep <strong>Book ID</strong> and
             Row 1 headers unchanged), then click <strong>Pull Edits from Sheet</strong> to review
             and apply your updates. Columns <strong>Has PDF</strong>, <strong>Downloads</strong>,
@@ -584,19 +584,19 @@ export function GoogleSheetsSyncPanel({
         >
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+              <h3 className="font-serif text-xl font-semibold text-heading">
                 Update Spreadsheet Contents?
               </h3>
               <button
                 type="button"
                 onClick={() => setShowPushConfirm(false)}
-                className="text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                className="text-muted hover:text-heading cursor-pointer"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-body">
               This will overwrite the contents of the <strong>{googleSheet.sheetName}</strong> tab
               in <strong>{googleSheet.title}</strong> with the current{' '}
               <strong>
@@ -608,16 +608,16 @@ export function GoogleSheetsSyncPanel({
               <button
                 type="button"
                 onClick={() => setShowPushConfirm(false)}
-                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-[#526074] hover:bg-[#F8F9FB] cursor-pointer"
+                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-body hover:bg-[#F8F9FB] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmPush()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover cursor-pointer"
               >
-                <ArrowUpFromLine className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                <ArrowUpFromLine className="h-3.5 w-3.5 text-brand-accent-light" />
                 Confirm & Update Sheet
               </button>
             </div>
@@ -635,10 +635,10 @@ export function GoogleSheetsSyncPanel({
           <div className="w-full max-w-2xl rounded-lg bg-white shadow-xl flex flex-col max-h-[85vh]">
             <div className="flex items-start justify-between gap-3 border-b border-[#E6E9EF] px-6 py-4">
               <div>
-                <h3 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+                <h3 className="font-serif text-xl font-semibold text-heading">
                   Review Changes from Spreadsheet
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Source: {pendingPull.meta.title} ({pendingPull.meta.sheetName}) ·{' '}
                   {pendingPull.diff.updates.length} to update · {pendingPull.diff.creates.length}{' '}
                   new · {pendingPull.diff.unchangedCount} unchanged
@@ -648,7 +648,7 @@ export function GoogleSheetsSyncPanel({
                 type="button"
                 disabled={busyAction === 'apply'}
                 onClick={() => setPendingPull(null)}
-                className="text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                className="text-muted hover:text-heading cursor-pointer"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -669,7 +669,7 @@ export function GoogleSheetsSyncPanel({
 
               {pendingPull.diff.updates.length > 0 && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-semibold text-[#0B1F3A]">
+                  <p className="text-xs font-semibold text-heading">
                     Books to update ({pendingPull.diff.updates.length})
                   </p>
                   {pendingPull.diff.updates.map((upd) => (
@@ -677,9 +677,9 @@ export function GoogleSheetsSyncPanel({
                       key={upd.id}
                       className="rounded-md border border-[#E6E9EF] bg-[#F8F9FB] p-3 space-y-1.5"
                     >
-                      <p className="text-xs font-semibold text-[#0B1F3A]">
+                      <p className="text-xs font-semibold text-heading">
                         {upd.title}{' '}
-                        <span className="font-normal text-[#64748B]">(Row {upd.rowNumber})</span>
+                        <span className="font-normal text-muted">(Row {upd.rowNumber})</span>
                       </p>
                       <div className="space-y-1">
                         {upd.changes.map((c, idx) => (
@@ -687,9 +687,9 @@ export function GoogleSheetsSyncPanel({
                             key={idx}
                             className="flex flex-wrap items-baseline gap-1.5 text-[11px]"
                           >
-                            <span className="font-semibold text-[#475569]">{c.label}:</span>
+                            <span className="font-semibold text-body">{c.label}:</span>
                             <span className="line-through text-red-600">{c.before}</span>
-                            <span className="text-[#64748B]">→</span>
+                            <span className="text-muted">→</span>
                             <span className="font-medium text-emerald-700">{c.after}</span>
                           </div>
                         ))}
@@ -701,7 +701,7 @@ export function GoogleSheetsSyncPanel({
 
               {pendingPull.diff.creates.length > 0 && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-semibold text-[#0B1F3A]">
+                  <p className="text-xs font-semibold text-heading">
                     New books to add ({pendingPull.diff.creates.length})
                   </p>
                   {pendingPull.diff.creates.map((cr, idx) => (
@@ -709,11 +709,11 @@ export function GoogleSheetsSyncPanel({
                       key={idx}
                       className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3 text-xs"
                     >
-                      <p className="font-semibold text-[#0B1F3A]">
+                      <p className="font-semibold text-heading">
                         {cr.title}{' '}
-                        <span className="font-normal text-[#64748B]">(Row {cr.rowNumber})</span>
+                        <span className="font-normal text-muted">(Row {cr.rowNumber})</span>
                       </p>
-                      <p className="text-[11px] text-[#475569] mt-0.5">
+                      <p className="text-[11px] text-body mt-0.5">
                         {cr.author} · {cr.category} · UGX {cr.priceUgx.toLocaleString()} (you can
                         attach a cover & PDF afterward in Books & PDFs)
                       </p>
@@ -723,7 +723,7 @@ export function GoogleSheetsSyncPanel({
               )}
 
               {pendingPull.diff.updates.length === 0 && pendingPull.diff.creates.length === 0 && (
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-muted">
                   No valid updates were found to apply after checking the notes above.
                 </p>
               )}
@@ -734,7 +734,7 @@ export function GoogleSheetsSyncPanel({
                 type="button"
                 disabled={busyAction === 'apply'}
                 onClick={() => setPendingPull(null)}
-                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-[#526074] hover:bg-[#F8F9FB] cursor-pointer"
+                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-body hover:bg-[#F8F9FB] cursor-pointer"
               >
                 Cancel
               </button>
@@ -743,12 +743,12 @@ export function GoogleSheetsSyncPanel({
                   type="button"
                   disabled={busyAction === 'apply'}
                   onClick={() => void handleConfirmApplyPull()}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
                 >
                   {busyAction === 'apply' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#D8AF5E]" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-brand-accent-light" />
                   )}
                   {busyAction === 'apply'
                     ? 'Applying changes...'
@@ -770,10 +770,10 @@ export function GoogleSheetsSyncPanel({
           aria-modal="true"
         >
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl space-y-4">
-            <h3 className="font-serif text-xl font-semibold text-[#0B1F3A]">
+            <h3 className="font-serif text-xl font-semibold text-heading">
               Unlink Spreadsheet?
             </h3>
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-body">
               Disconnect <strong>{googleSheet.title}</strong> from Wisdom Book Store? Your
               spreadsheet file in Google Sheets will stay intact and untouched.
             </p>
@@ -781,7 +781,7 @@ export function GoogleSheetsSyncPanel({
               <button
                 type="button"
                 onClick={() => setShowUnlinkConfirm(false)}
-                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-[#526074] hover:bg-[#F8F9FB] cursor-pointer"
+                className="rounded-md border border-[#DCE1E8] px-4 py-2 text-xs font-semibold text-body hover:bg-[#F8F9FB] cursor-pointer"
               >
                 Cancel
               </button>

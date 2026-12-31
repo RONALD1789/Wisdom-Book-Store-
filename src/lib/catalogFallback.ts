@@ -371,6 +371,7 @@ export async function loadCatalogFromFirestoreOrFallback(): Promise<PublicCatalo
     categoriesRes,
     couponsRes,
     testimonialsRes,
+    exchangeRateRes,
   ] = await Promise.allSettled([
     getDoc(doc(db, 'settings', 'store')),
     getDoc(doc(db, 'siteContent', 'main')),
@@ -378,6 +379,7 @@ export async function loadCatalogFromFirestoreOrFallback(): Promise<PublicCatalo
     getDocs(query(collection(db, 'categories'), limit(100))),
     getDocs(query(collection(db, 'coupons'), limit(50))),
     getDocs(query(collection(db, 'testimonials'), limit(50))),
+    fetchPublicExchangeRate(FALLBACK_SETTINGS.fallbackUgxPerUsd),
   ]);
 
   let settings: StoreSettings = { ...FALLBACK_SETTINGS };
@@ -527,7 +529,14 @@ export async function loadCatalogFromFirestoreOrFallback(): Promise<PublicCatalo
     });
   }
 
-  const exchangeRate = await fetchPublicExchangeRate(settings.fallbackUgxPerUsd);
+  const exchangeRate: ExchangeRateState =
+    exchangeRateRes.status === 'fulfilled'
+      ? exchangeRateRes.value
+      : {
+          ugxPerUsd: settings.fallbackUgxPerUsd > 1000 ? settings.fallbackUgxPerUsd : 3700,
+          source: 'fallback',
+          updatedAt: new Date().toISOString(),
+        };
 
   return {
     books,
