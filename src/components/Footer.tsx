@@ -53,13 +53,34 @@ export function Footer({
               <div className="flex items-center gap-2.5">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-brand-accent-light" />
                 <span className="tabular-nums">
-                  MTN {settings.mtnPhone} · Airtel {settings.airtelPhone}
+                  MTN{' '}
+                  <a
+                    href={`tel:${settings.mtnPhone.replace(/[^\d+]/g, '')}`}
+                    className="underline-offset-4 hover:text-on-dark hover:underline"
+                    aria-label={`Call MTN support at ${settings.mtnPhone}`}
+                  >
+                    {settings.mtnPhone}
+                  </a>
+                  {' · '}Airtel{' '}
+                  <a
+                    href={`tel:${settings.airtelPhone.replace(/[^\d+]/g, '')}`}
+                    className="underline-offset-4 hover:text-on-dark hover:underline"
+                    aria-label={`Call Airtel support at ${settings.airtelPhone}`}
+                  >
+                    {settings.airtelPhone}
+                  </a>
                 </span>
               </div>
               {settings.supportEmail?.trim() && (
                 <div className="flex items-center gap-2.5">
                   <Mail className="h-3.5 w-3.5 shrink-0 text-brand-accent-light" />
-                  <span>{settings.supportEmail}</span>
+                  <a
+                    href={`mailto:${settings.supportEmail.trim()}`}
+                    className="break-all underline-offset-4 hover:text-on-dark hover:underline"
+                    aria-label={`Email support at ${settings.supportEmail}`}
+                  >
+                    {settings.supportEmail}
+                  </a>
                 </div>
               )}
               <div className="flex items-center gap-2.5">

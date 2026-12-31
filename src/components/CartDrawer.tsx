@@ -1,5 +1,5 @@
-import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { Minus, Plus, ShoppingCart, Tag, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
 import { formatMoney } from '../lib/currency.ts';
 import {
@@ -42,7 +42,53 @@ export function CartDrawer({
 }: CartDrawerProps) {
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
   const [couponError, setCouponError] = useState('');
+
   const [validating, setValidating] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const drawer = drawerRef.current;
+    const selector = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    drawer?.querySelector<HTMLElement>(selector)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !drawer) return;
+
+      const controls = Array.from(drawer.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true');
+      if (controls.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -121,13 +167,15 @@ export function CartDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Shopping bag"
+      ref={drawerRef}
+      tabIndex={-1}
     >
       <div className="fixed inset-0 bg-brand-primary-deep/65 backdrop-blur-xs" onClick={onClose} />
       <aside className="cart-drawer relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-[#DCE1E8]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6E9EF] px-6 py-5">
           <div className="flex items-baseline gap-2.5">
-            <ShoppingBag className="h-4 w-4 text-brand-accent-dark self-center" />
+            <ShoppingCart className="h-4 w-4 text-brand-accent-dark self-center" />
             <h2 className="font-serif text-2xl font-semibold text-heading">Your Bag</h2>
             {itemCount > 0 && (
               <span className="font-mono text-xs text-muted tabular-nums">
@@ -150,7 +198,7 @@ export function CartDrawer({
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center py-12">
               <div className="h-14 w-14 rounded-sm bg-[#F1F2F4] flex items-center justify-center text-muted/70">
-                <ShoppingBag className="h-6 w-6 stroke-[1.5]" />
+                <ShoppingCart className="h-6 w-6 stroke-[1.5]" />
               </div>
               <p className="mt-5 font-serif text-2xl font-semibold text-heading">
                 Your bag is empty
@@ -212,7 +260,7 @@ export function CartDrawer({
                             type="button"
                             onClick={() => onUpdateQty(item.book.id, item.quantity - 1, edition)}
                             className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-                            aria-label="Decrease quantity"
+                            aria-label={`Decrease quantity of ${item.book.title}`}
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -224,7 +272,7 @@ export function CartDrawer({
                             disabled={item.quantity >= maxStock}
                             onClick={() => onUpdateQty(item.book.id, item.quantity + 1, edition)}
                             className="h-7 w-7 flex items-center justify-center text-heading hover:bg-[#F7F8FA] disabled:opacity-40 transition-colors cursor-pointer"
-                            aria-label="Increase quantity"
+                            aria-label={`Increase quantity of ${item.book.title}`}
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -252,6 +300,10 @@ export function CartDrawer({
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    id="cart-promo-code"
+                    aria-label="Promotional code"
+                    aria-describedby={couponError ? "cart-promo-error" : undefined}
+                    autoComplete="off"
                     placeholder="Promo code (e.g. WISDOM15)"
                     className="w-full rounded-sm border border-[#DCE1E8] bg-white pl-8 pr-3 py-2 font-mono text-xs text-heading placeholder:font-sans placeholder:text-muted/70 focus:outline-none focus:border-brand-primary transition-colors"
                   />
@@ -265,9 +317,9 @@ export function CartDrawer({
                   {validating ? 'Checking...' : 'Apply'}
                 </button>
               </div>
-              {couponError && <p className="mt-1.5 text-xs text-red-600">{couponError}</p>}
+              {couponError && <p id="cart-promo-error" role="alert" className="mt-1.5 text-xs text-red-600">{couponError}</p>}
               {appliedCoupon && (
-                <div className="mt-2 flex items-center justify-between text-xs text-[#0F766E]">
+                <div role="status" className="mt-2 flex items-center justify-between text-xs text-[#0F766E]">
                   <span>{appliedCoupon.message}</span>
                   <button
                     type="button"

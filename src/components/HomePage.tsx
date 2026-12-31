@@ -62,6 +62,7 @@ export function HomePage({
 }: HomePageProps) {
   const [heroSearch, setHeroSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyFallbackCode, setCopyFallbackCode] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [heroVideoSrc, setHeroVideoSrc] = useState(siteContent.heroVideoUrl || '');
   const [triedStaticVideoFallback, setTriedStaticVideoFallback] = useState(false);
@@ -179,11 +180,21 @@ export function HomePage({
       ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6'
       : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8';
 
-  const handleCopy = (code: string) => {
-    navigator.clipboard?.writeText(code).catch(() => {});
-    setCopiedCode(code);
+  const handleCopy = async (code: string) => {
     onApplyOfferCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
+    setCopiedCode(null);
+    setCopyFallbackCode(null);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+    } catch {
+      setCopyFallbackCode(code);
+    }
+    window.setTimeout(() => {
+      setCopiedCode((current) => (current === code ? null : current));
+      setCopyFallbackCode((current) => (current === code ? null : current));
+    }, 2500);
   };
 
   return (
@@ -225,7 +236,11 @@ export function HomePage({
                 className="mt-8 flex items-center rounded-md bg-white p-1.5 shadow-[0_18px_36px_-14px_rgba(0,0,0,0.45)] max-w-lg"
               >
                 <Search className="h-4 w-4 text-muted ml-3 shrink-0" />
+                <label className="sr-only" htmlFor="home-hero-search">
+                  Search books by title, author, or topic
+                </label>
                 <input
+                  id="home-hero-search"
                   type="search"
                   value={heroSearch}
                   onChange={(e) => setHeroSearch(e.target.value)}
@@ -270,6 +285,7 @@ export function HomePage({
                       key={code}
                       type="button"
                       onClick={() => onCurrencyChange(code)}
+                      aria-pressed={currency === code}
                       className={`h-full px-3 text-xs font-semibold rounded-[4px] transition-colors cursor-pointer ${
                         currency === code
                           ? 'bg-white text-heading shadow-xs'
@@ -469,14 +485,14 @@ export function HomePage({
         </div>
 
         {/* Amazon-style Quick Format & Availability Bar */}
-        <div className="mt-5 mb-10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="featured-collection__toolbar mt-5 mb-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Browse books by format">
             {onBrowseFormat && (
               <>
                 <button
                   type="button"
                   onClick={() => onBrowseFormat('all')}
-                  className="px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
+                  className="featured-collection__filter px-3.5 py-1.5 rounded-md bg-white border border-[#DCE1E8] text-xs font-medium text-heading hover:border-brand-primary transition-colors cursor-pointer tabular-nums"
                 >
                   All Books ({books.length})
                 </button>
@@ -497,7 +513,7 @@ export function HomePage({
               </>
             )}
           </div>
-          <p className="text-xs text-muted">
+          <p className="featured-collection__availability text-xs text-muted" role="status" aria-live="polite">
             {hardCopyInStockCount > 0
               ? `${hardCopyInStockCount} ${hardCopyInStockCount === 1 ? 'title' : 'titles'} ready in print & PDF`
               : 'Every title shows hard copy availability on its page'}
@@ -664,6 +680,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => handleCopy(topOffer.code)}
+                  aria-label={`Apply offer code ${topOffer.code} and copy it`}
                   className="inline-flex h-12 items-center gap-2 rounded-md border border-dashed border-brand-accent-light px-5 font-mono text-sm font-semibold tracking-wider text-brand-accent-light hover:bg-on-dark/10 transition-colors cursor-pointer"
                 >
                   {copiedCode === topOffer.code ? (
@@ -671,6 +688,8 @@ export function HomePage({
                       <Check className="h-4 w-4" />
                       Copied {topOffer.code}
                     </>
+                  ) : copyFallbackCode === topOffer.code ? (
+                    <>Use {topOffer.code} in your bag</>
                   ) : (
                     <>
                       <Copy className="h-4 w-4" />
@@ -678,6 +697,13 @@ export function HomePage({
                     </>
                   )}
                 </button>
+                {(copiedCode === topOffer.code || copyFallbackCode === topOffer.code) && (
+                  <span className="sr-only" role="status" aria-live="polite">
+                    {copiedCode === topOffer.code
+                      ? `Offer code ${topOffer.code} copied to clipboard.`
+                      : `Offer code ${topOffer.code} applied. Copy it manually if needed.`}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => onNavigate('catalog')}
