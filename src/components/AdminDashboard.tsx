@@ -2120,6 +2120,8 @@ export function AdminDashboard({
               <img
                 src={contentDraft.heroImageUrl}
                 alt="Current hero banner"
+                loading="lazy"
+                decoding="async"
                 className="h-16 w-28 object-cover rounded border border-[#E2E6EC]"
               />
               <button
@@ -3697,6 +3699,8 @@ export function AdminDashboard({
                     <img
                       src={editingBook.coverUrl}
                       alt={editingBook.title}
+                      loading="lazy"
+                      decoding="async"
                       className="h-8 w-6 object-cover rounded-sm border border-[#E2E6EC]"
                     />
                     Current cover in use

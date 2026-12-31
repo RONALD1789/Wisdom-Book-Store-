@@ -67,6 +67,9 @@ export function HomePage({
   const [heroVideoSrc, setHeroVideoSrc] = useState(siteContent.heroVideoUrl || '');
   const [triedStaticVideoFallback, setTriedStaticVideoFallback] = useState(false);
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+  // Skip the looping hero video on reduced-motion, data-saver and slow networks:
+  // the still hero image renders instead, which saves megabytes on mobile data.
+  const [lightMediaMode, setLightMediaMode] = useState(false);
   const [videoMeta, setVideoMeta] = useState<{
     width: number;
     height: number;
@@ -82,6 +85,18 @@ export function HomePage({
   useEffect(() => {
     setHeroImgFailed(false);
   }, [siteContent.heroImageUrl]);
+
+  useEffect(() => {
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    const saveData = Boolean(connection?.saveData);
+    const slowNetwork = /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
+    setLightMediaMode(reducedMotion || saveData || slowNetwork);
+  }, []);
 
   useEffect(() => {
     const el = heroMediaContainerRef.current;
@@ -146,7 +161,7 @@ export function HomePage({
     }));
   };
 
-  const hasHeroVideo = !heroVideoFailed && Boolean(heroVideoSrc);
+  const hasHeroVideo = !heroVideoFailed && Boolean(heroVideoSrc) && !lightMediaMode;
   const heroVideoFitPref = siteContent.heroVideoFit || 'auto';
   const videoRatio =
     videoMeta && videoMeta.width > 0 && videoMeta.height > 0
@@ -321,6 +336,9 @@ export function HomePage({
                         <img
                           src={videoMeta.ambientBg}
                           alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full scale-125 object-cover blur-3xl opacity-50"
                         />
                       ) : (
@@ -351,7 +369,7 @@ export function HomePage({
                     loop
                     muted
                     playsInline
-                    preload="auto"
+                    preload="metadata"
                     onLoadedMetadata={(e) => {
                       const v = e.currentTarget;
                       if (v.videoWidth > 0 && v.videoHeight > 0) {
@@ -405,6 +423,8 @@ export function HomePage({
                     src={siteContent.heroImageUrl}
                     alt={siteContent.heroTitle}
                     referrerPolicy="no-referrer"
+                    fetchPriority="high"
+                    decoding="async"
                     onError={() => setHeroImgFailed(true)}
                     className="absolute inset-0 h-full w-full object-cover"
                   />

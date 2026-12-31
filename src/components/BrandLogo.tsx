@@ -57,6 +57,7 @@ export function BrandLogo({
           src={imgSrc}
           alt={storeName}
           referrerPolicy="no-referrer"
+          decoding="async"
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -79,6 +80,7 @@ export function BrandLogo({
           src={imgSrc}
           alt={storeName}
           referrerPolicy="no-referrer"
+          decoding="async"
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth > 0 && img.naturalHeight > 0) {

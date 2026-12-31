@@ -86,6 +86,8 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-lg"
           />
         )}
@@ -93,6 +95,8 @@ export function BookCover({ book, className = '' }: BookCoverProps) {
           src={imgSrc}
           alt={book.title}
           referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth > 0 && img.naturalHeight > 0) {
