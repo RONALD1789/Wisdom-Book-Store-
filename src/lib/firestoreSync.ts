@@ -11,14 +11,18 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import type {
-  Book,
-  Coupon,
-  SiteContent,
-  StoreSettings,
-  Testimonial,
+import {
+  BOOK_CATEGORIES,
+  type Book,
+  type Coupon,
+  type PaymentConfigStatus,
+  type SiteContent,
+  type StoreSettings,
+  type Testimonial,
 } from '../types.ts';
+import { FALLBACK_SETTINGS, FALLBACK_SITE_CONTENT } from './catalogFallback.ts';
 import { db, handleFirestoreError, OperationType } from './firebase.ts';
+import { resolveStaticMediaUrl } from './mediaUrl.ts';
 
 export interface FirestoreSyncPayload {
   books: Book[];
@@ -356,5 +360,429 @@ export async function deleteBookDoc(user: User | null, bookId: string): Promise<
     await deleteDoc(doc(db, 'books', safeDocId(bookId)));
   } catch {
     // Non-blocking mirror write
+  }
+}
+
+export interface AdminCloudOverviewData {
+  stats: {
+    totalRevenueUgx: number;
+    paidOrdersCount: number;
+    totalOrdersCount: number;
+    totalBooks: number;
+    totalCustomers: number;
+    totalDownloads: number;
+    activeCoupons: number;
+    pendingReviews?: number;
+    totalReviews?: number;
+  };
+  revenueSeries: { date: string; revenueUgx: number; orders: number }[];
+  revenueByCategory: { category: string; revenueUgx: number }[];
+  books: Book[];
+  categories: string[];
+  testimonials: Testimonial[];
+  reviews?: [];
+  siteContent: SiteContent;
+  orders: [];
+  coupons: Coupon[];
+  customers: [];
+  downloadLogs: [];
+  settings: StoreSettings;
+  googleSheet?: null;
+  paymentConfig: PaymentConfigStatus;
+}
+
+function toTimestampIso(val: unknown): string {
+  if (typeof val === 'string' && val.trim()) return val;
+  if (
+    val &&
+    typeof val === 'object' &&
+    'toDate' in val &&
+    typeof (val as { toDate: () => Date }).toDate === 'function'
+  ) {
+    try {
+      return (val as { toDate: () => Date }).toDate().toISOString();
+    } catch {
+      return new Date().toISOString();
+    }
+  }
+  return new Date().toISOString();
+}
+
+function toFriendlyFirestoreError(err: unknown, fallback: string): Error {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+      ? err.code
+      : '';
+  if (code === 'permission-denied') {
+    return new Error(
+      'Firestore rejected this action. Make sure you are signed in with your verified administrator account.'
+    );
+  }
+  if (code === 'unavailable') {
+    return new Error('Could not reach Cloud Firestore right now. Check your connection and try again.');
+  }
+  if (err instanceof Error && err.message) {
+    return new Error(err.message);
+  }
+  return new Error(fallback);
+}
+
+function assertVerifiedAdmin(user: User | null): asserts user is User {
+  if (!isVerifiedAdmin(user)) {
+    throw new Error('Verified administrator sign-in is required to save changes in Cloud Mode.');
+  }
+}
+
+/**
+ * Loads catalog and store configuration directly from Firestore when the Express
+ * store server (`/api/admin/overview`) is unreachable (e.g., static Vercel hosting).
+ */
+export async function loadAdminCatalogFromFirestore(
+  user: User | null
+): Promise<AdminCloudOverviewData> {
+  assertVerifiedAdmin(user);
+  try {
+    const [settingsSnap, contentSnap, booksSnap, categoriesSnap, couponsSnap, testimonialsSnap] =
+      await Promise.all([
+        getDoc(doc(db, 'settings', 'store')),
+        getDoc(doc(db, 'siteContent', 'main')),
+        getDocs(query(collection(db, 'books'), limit(200))),
+        getDocs(query(collection(db, 'categories'), limit(200))),
+        getDocs(query(collection(db, 'coupons'), limit(100))),
+        getDocs(query(collection(db, 'testimonials'), limit(100))),
+      ]);
+
+    let settings: StoreSettings = { ...FALLBACK_SETTINGS };
+    if (settingsSnap.exists()) {
+      const raw = settingsSnap.data();
+      settings = {
+        ...FALLBACK_SETTINGS,
+        storeName:
+          typeof raw.storeName === 'string' && raw.storeName.trim()
+            ? raw.storeName
+            : FALLBACK_SETTINGS.storeName,
+        mtnPhone: typeof raw.mtnPhone === 'string' ? raw.mtnPhone : FALLBACK_SETTINGS.mtnPhone,
+        airtelPhone:
+          typeof raw.airtelPhone === 'string' ? raw.airtelPhone : FALLBACK_SETTINGS.airtelPhone,
+        supportEmail: typeof raw.supportEmail === 'string' ? raw.supportEmail : '',
+        location: typeof raw.location === 'string' ? raw.location : FALLBACK_SETTINGS.location,
+        linkExpiryHours:
+          typeof raw.linkExpiryHours === 'number'
+            ? raw.linkExpiryHours
+            : FALLBACK_SETTINGS.linkExpiryHours,
+        maxDownloadsPerPurchase:
+          typeof raw.maxDownloadsPerPurchase === 'number'
+            ? raw.maxDownloadsPerPurchase
+            : FALLBACK_SETTINGS.maxDownloadsPerPurchase,
+        fallbackUgxPerUsd:
+          typeof raw.fallbackUgxPerUsd === 'number'
+            ? raw.fallbackUgxPerUsd
+            : FALLBACK_SETTINGS.fallbackUgxPerUsd,
+        hardCopyDeliveryFeeUgx:
+          typeof raw.hardCopyDeliveryFeeUgx === 'number' ? raw.hardCopyDeliveryFeeUgx : 0,
+      };
+    }
+
+    let siteContent: SiteContent = {
+      ...FALLBACK_SITE_CONTENT,
+      trustItems: FALLBACK_SITE_CONTENT.trustItems.map((it) => ({ ...it })),
+    };
+    if (contentSnap.exists()) {
+      const raw = contentSnap.data();
+      siteContent = {
+        ...FALLBACK_SITE_CONTENT,
+        ...(raw as Partial<SiteContent>),
+        trustItems:
+          Array.isArray(raw.trustItems) && raw.trustItems.length === 4
+            ? (raw.trustItems as SiteContent['trustItems'])
+            : FALLBACK_SITE_CONTENT.trustItems.map((it) => ({ ...it })),
+        logoUrl: resolveStaticMediaUrl(
+          typeof raw.logoUrl === 'string' ? raw.logoUrl : FALLBACK_SITE_CONTENT.logoUrl,
+          true
+        ),
+        heroVideoUrl: resolveStaticMediaUrl(
+          typeof raw.heroVideoUrl === 'string' ? raw.heroVideoUrl : '',
+          true
+        ),
+        heroImageUrl:
+          typeof raw.heroImageUrl === 'string' && raw.heroImageUrl.trim()
+            ? raw.heroImageUrl
+            : FALLBACK_SITE_CONTENT.heroImageUrl,
+      };
+    }
+
+    const books: Book[] = booksSnap.docs.map((snap) => {
+      const raw = snap.data();
+      const updatedAt = toTimestampIso(raw.updatedAt);
+      return {
+        id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : snap.id,
+        title: String(raw.title || 'Untitled Book'),
+        subtitle: typeof raw.subtitle === 'string' && raw.subtitle ? raw.subtitle : undefined,
+        author: String(raw.author || 'Wisdom Press'),
+        isOwnPublication: Boolean(raw.isOwnPublication),
+        category: String(raw.category || "Children's Books"),
+        description: String(raw.description || ''),
+        summary: String(raw.summary || ''),
+        previewExcerpt: String(raw.previewExcerpt || ''),
+        priceUgx: Number(raw.priceUgx) || 0,
+        compareAtPriceUgx:
+          typeof raw.compareAtPriceUgx === 'number' ? raw.compareAtPriceUgx : undefined,
+        format: raw.format === 'Print & PDF' ? 'Print & PDF' : 'Digital PDF',
+        pages: Number(raw.pages) || 1,
+        language: String(raw.language || 'English'),
+        isbn: typeof raw.isbn === 'string' && raw.isbn ? raw.isbn : undefined,
+        publishedYear: Number(raw.publishedYear) || 2026,
+        coverUrl: resolveStaticMediaUrl(
+          typeof raw.coverUrl === 'string' ? raw.coverUrl : undefined,
+          true
+        ),
+        featured: Boolean(raw.featured),
+        bestseller: Boolean(raw.bestseller),
+        newArrival: Boolean(raw.newArrival),
+        hasPdf: Boolean(raw.hasPdf),
+        downloadCount: Number(raw.downloadCount) || 0,
+        rating: Number(raw.rating) || 0,
+        reviewCount: Number(raw.reviewCount) || 0,
+        hardCopyEnabled: Boolean(raw.hardCopyEnabled),
+        hardCopyPriceUgx:
+          typeof raw.hardCopyPriceUgx === 'number' ? raw.hardCopyPriceUgx : null,
+        hardCopyStock: typeof raw.hardCopyStock === 'number' ? raw.hardCopyStock : null,
+        createdAt: updatedAt,
+        updatedAt,
+      };
+    });
+
+    const sortedCategories = categoriesSnap.docs
+      .map((snap) => {
+        const raw = snap.data();
+        return {
+          name: typeof raw.name === 'string' ? raw.name.trim() : '',
+          order: typeof raw.order === 'number' ? raw.order : 999,
+        };
+      })
+      .filter((c) => Boolean(c.name))
+      .sort((a, b) => a.order - b.order)
+      .map((c) => c.name);
+    const categories = sortedCategories.length > 0 ? sortedCategories : [...BOOK_CATEGORIES];
+
+    const coupons: Coupon[] = couponsSnap.docs.map((snap) => {
+      const raw = snap.data();
+      return {
+        id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : snap.id,
+        code: String(raw.code || '').toUpperCase(),
+        title: String(raw.title || 'Special Offer'),
+        description: String(raw.description || ''),
+        discountType:
+          raw.discountType === 'fixed_ugx' ? 'fixed_ugx' : 'percent',
+        discountValue: Number(raw.discountValue) || 1,
+        minOrderUgx: Number(raw.minOrderUgx) || 0,
+        maxUses: Number(raw.maxUses) || 100,
+        usedCount: Number(raw.usedCount) || 0,
+        active: Boolean(raw.active),
+        expiresAt: String(raw.expiresAt || '2027-12-31T23:59:59.000Z'),
+      };
+    });
+
+    const testimonials: Testimonial[] = testimonialsSnap.docs.map((snap) => {
+      const raw = snap.data();
+      return {
+        id: typeof raw.id === 'string' && raw.id.trim() ? raw.id : snap.id,
+        name: String(raw.name || 'Reader'),
+        role: String(raw.role || ''),
+        location: String(raw.location || ''),
+        quote: String(raw.quote || ''),
+        rating: Math.min(5, Math.max(1, Number(raw.rating) || 5)),
+        bookTitle: typeof raw.bookTitle === 'string' ? raw.bookTitle : undefined,
+      };
+    });
+
+    const totalDownloads = books.reduce((sum, b) => sum + (Number(b.downloadCount) || 0), 0);
+    const activeCoupons = coupons.filter((c) => c.active).length;
+
+    return {
+      stats: {
+        totalRevenueUgx: 0,
+        paidOrdersCount: 0,
+        totalOrdersCount: 0,
+        totalBooks: books.length,
+        totalCustomers: 0,
+        totalDownloads,
+        activeCoupons,
+        pendingReviews: 0,
+        totalReviews: 0,
+      },
+      revenueSeries: [],
+      revenueByCategory: [],
+      books,
+      categories,
+      testimonials,
+      reviews: [],
+      siteContent,
+      orders: [],
+      coupons,
+      customers: [],
+      downloadLogs: [],
+      settings,
+      googleSheet: null,
+      paymentConfig: {
+        flutterwaveConfigured: false,
+        webhookConfigured: false,
+        smtpConfigured: false,
+        allowTestMode: false,
+      },
+    };
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to load store data from Cloud Firestore.');
+  }
+}
+
+export async function saveSiteContentDocStrict(
+  user: User | null,
+  sc: SiteContent
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await setDoc(doc(db, 'siteContent', 'main'), toSiteContentDoc(sc));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save site content to Cloud Firestore.');
+  }
+}
+
+export async function saveSettingsDocStrict(
+  user: User | null,
+  s: StoreSettings
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await setDoc(doc(db, 'settings', 'store'), toSettingsDoc(s));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save store settings to Cloud Firestore.');
+  }
+}
+
+export async function saveBookDocStrict(user: User | null, book: Book): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    const bDoc = toBookDoc(book);
+    await setDoc(doc(db, 'books', bDoc.id), bDoc);
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save book to Cloud Firestore.');
+  }
+}
+
+export async function deleteBookDocStrict(user: User | null, bookId: string): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await deleteDoc(doc(db, 'books', safeDocId(bookId)));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to delete book from Cloud Firestore.');
+  }
+}
+
+export async function saveCategoryDocStrict(
+  user: User | null,
+  name: string,
+  order: number
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 80) {
+    throw new Error('Category name must be between 2 and 80 characters.');
+  }
+  try {
+    const cDoc = toCategoryDoc(trimmed, order);
+    await setDoc(doc(db, 'categories', cDoc.id), cDoc);
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save category to Cloud Firestore.');
+  }
+}
+
+export async function deleteCategoryDocStrict(user: User | null, name: string): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await deleteDoc(doc(db, 'categories', `cat-${safeDocId(name)}`));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to delete category from Cloud Firestore.');
+  }
+}
+
+export async function renameCategoryDocStrict(
+  user: User | null,
+  oldName: string,
+  newName: string,
+  order: number,
+  affectedBooks: Book[]
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  const trimmed = newName.trim();
+  if (trimmed.length < 2 || trimmed.length > 80) {
+    throw new Error('Category name must be between 2 and 80 characters.');
+  }
+  try {
+    const batch = writeBatch(db);
+    const oldId = `cat-${safeDocId(oldName)}`;
+    const nextDoc = toCategoryDoc(trimmed, order);
+    if (oldId !== nextDoc.id) {
+      batch.delete(doc(db, 'categories', oldId));
+    }
+    batch.set(doc(db, 'categories', nextDoc.id), nextDoc);
+    for (const book of affectedBooks) {
+      const updated = toBookDoc({ ...book, category: trimmed });
+      batch.set(doc(db, 'books', updated.id), updated);
+    }
+    await batch.commit();
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to rename category in Cloud Firestore.');
+  }
+}
+
+export async function saveCouponDocStrict(user: User | null, coupon: Coupon): Promise<void> {
+  assertVerifiedAdmin(user);
+  const code = String(coupon.code || '').trim().toUpperCase();
+  if (code.length < 2 || code.length > 32) {
+    throw new Error('Promo code must be between 2 and 32 characters.');
+  }
+  try {
+    const cpDoc = toCouponDoc({ ...coupon, code });
+    await setDoc(doc(db, 'coupons', cpDoc.id), cpDoc);
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save promo code to Cloud Firestore.');
+  }
+}
+
+export async function deleteCouponDocStrict(user: User | null, couponId: string): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await deleteDoc(doc(db, 'coupons', safeDocId(couponId)));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to delete promo code from Cloud Firestore.');
+  }
+}
+
+export async function saveTestimonialDocStrict(
+  user: User | null,
+  testimonial: Testimonial
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  if (!testimonial.name.trim() || !testimonial.quote.trim()) {
+    throw new Error('Name and quote are required.');
+  }
+  try {
+    const tDoc = toTestimonialDoc(testimonial);
+    await setDoc(doc(db, 'testimonials', tDoc.id), tDoc);
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to save testimonial to Cloud Firestore.');
+  }
+}
+
+export async function deleteTestimonialDocStrict(
+  user: User | null,
+  testimonialId: string
+): Promise<void> {
+  assertVerifiedAdmin(user);
+  try {
+    await deleteDoc(doc(db, 'testimonials', safeDocId(testimonialId)));
+  } catch (err) {
+    throw toFriendlyFirestoreError(err, 'Failed to delete testimonial from Cloud Firestore.');
   }
 }

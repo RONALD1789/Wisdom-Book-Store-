@@ -307,7 +307,7 @@ function timestampToIso(val: unknown): string {
 const PRIVATE_ADMIN_EMAIL_SHA256 =
   'b8337494074dedb42f5da0c8685dcaa81d779965f962851c9abd3f4cbcd321be';
 
-async function isPrivateAdminEmail(email: string): Promise<boolean> {
+export async function isPrivateAdminEmail(email: string): Promise<boolean> {
   try {
     if (!globalThis.crypto?.subtle) return false;
     const normalized = email.trim().toLowerCase();

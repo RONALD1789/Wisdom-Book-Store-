@@ -1,7 +1,7 @@
 import { execFile } from 'child_process';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
@@ -3462,6 +3462,42 @@ async function startServer(): Promise<void> {
     order.emailStatus = emailStatus;
     saveStore();
     res.json({ emailStatus });
+  });
+
+  // Always return JSON for unknown /api/* endpoints instead of falling through to SPA HTML
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Always return JSON for unexpected errors on /api/* routes
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (!req.path.startsWith('/api/')) {
+      next(err);
+      return;
+    }
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const errObj = err && typeof err === 'object' ? (err as { status?: number; statusCode?: number; type?: string; message?: string; code?: string }) : {};
+    if (errObj.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (errObj.code === 'LIMIT_FILE_SIZE' || errObj.status === 413 || errObj.statusCode === 413) {
+      res.status(413).json({ error: 'Uploaded file exceeds the maximum allowed size.' });
+      return;
+    }
+    console.error('[api-error]', req.method, req.path, err);
+    const status =
+      typeof errObj.status === 'number' && errObj.status >= 400 && errObj.status < 600
+        ? errObj.status
+        : typeof errObj.statusCode === 'number' && errObj.statusCode >= 400 && errObj.statusCode < 600
+        ? errObj.statusCode
+        : 500;
+    res.status(status).json({
+      error: status >= 500 ? 'An unexpected server error occurred. Please try again.' : errObj.message || 'Request failed.',
+    });
   });
 
   // Mount Vite middlewares in development, static dist in production

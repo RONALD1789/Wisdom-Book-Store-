@@ -13,6 +13,7 @@ import {
   BarChart3,
   BookOpen,
   CheckCircle2,
+  Cloud,
   Download,
   Eye,
   EyeOff,
@@ -26,6 +27,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Star,
   Settings,
@@ -45,12 +47,26 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { apiFetch, apiUploadWithProgress } from '../lib/api.ts';
+import { apiFetch, apiUploadWithProgress, isBackendUnavailable } from '../lib/api.ts';
+import { isPrivateAdminEmail } from '../lib/catalogFallback.ts';
 import { formatUgx } from '../lib/currency.ts';
 import { auth, googleProvider } from '../lib/firebase.ts';
 import {
   deleteBookDoc,
+  deleteBookDocStrict,
+  deleteCategoryDocStrict,
+  deleteCouponDocStrict,
+  deleteTestimonialDocStrict,
   ensureFirestoreCollectionsSynced,
+  loadAdminCatalogFromFirestore,
+  renameCategoryDocStrict,
+  safeDocId,
+  saveBookDocStrict,
+  saveCategoryDocStrict,
+  saveCouponDocStrict,
+  saveSettingsDocStrict,
+  saveSiteContentDocStrict,
+  saveTestimonialDocStrict,
   syncAllCollectionsToFirestore,
   syncBookDoc,
   syncSettingsDoc,
@@ -278,6 +294,7 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [backendConnected, setBackendConnected] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -414,6 +431,7 @@ export function AdminDashboard({
     setError('');
     try {
       const res = await apiFetch<AdminOverviewData>('/api/admin/overview', {}, true);
+      setBackendConnected(true);
       setData(res);
       setSettingsDraft(res.settings);
       setContentDraft(res.siteContent);
@@ -427,8 +445,45 @@ export function AdminDashboard({
         })
         .catch(() => {});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load admin dashboard.');
-      setData(null);
+      if (isBackendUnavailable(err)) {
+        if (!user.emailVerified) {
+          setBackendConnected(false);
+          setData(null);
+          setError(
+            'Please verify your email address before opening the administrator dashboard.'
+          );
+        } else {
+          const allowedAdmin = await isPrivateAdminEmail(user.email || '');
+          if (!allowedAdmin) {
+            setBackendConnected(false);
+            setData(null);
+            setError(
+              'Access denied. This account is not authorized as a store administrator.'
+            );
+          } else {
+            try {
+              const cloudData = await loadAdminCatalogFromFirestore(user);
+              setBackendConnected(false);
+              setData(cloudData);
+              setSettingsDraft(cloudData.settings);
+              setContentDraft(cloudData.siteContent);
+              setError('');
+            } catch (cloudErr) {
+              setBackendConnected(false);
+              setData(null);
+              setError(
+                cloudErr instanceof Error
+                  ? cloudErr.message
+                  : 'Could not reach the store server or Cloud Firestore.'
+              );
+            }
+          }
+        }
+      } else {
+        setBackendConnected(true);
+        setError(err instanceof Error ? err.message : 'Unable to load admin dashboard.');
+        setData(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -611,6 +666,7 @@ export function AdminDashboard({
     try {
       await signOut(auth);
       setData(null);
+      setBackendConnected(true);
       setAdminPasswordInput('');
     } catch (err) {
       setError(mapAdminAuthError(err));
@@ -676,6 +732,13 @@ export function AdminDashboard({
   };
 
   const uploadLogoImmediately = async (rawFile: File) => {
+    if (!backendConnected) {
+      const msg = 'Logo uploads require the store server connection.';
+      setLogoStatus({ type: 'error', message: msg });
+      setError(msg);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+      return;
+    }
     setLogoUploading(true);
     setLogoStatus(null);
     setError('');
@@ -711,6 +774,12 @@ export function AdminDashboard({
   };
 
   const handleResetLogo = async () => {
+    if (!backendConnected) {
+      const msg = 'Resetting the uploaded logo requires the store server connection.';
+      setLogoStatus({ type: 'error', message: msg });
+      setError(msg);
+      return;
+    }
     setLogoUploading(true);
     setLogoStatus(null);
     setError('');
@@ -751,6 +820,22 @@ export function AdminDashboard({
     setContentSaving(true);
     setError('');
     try {
+      if (!backendConnected) {
+        if (resetField === 'hero') {
+          throw new Error('Resetting the hero banner image requires the store server connection.');
+        }
+        if (heroImageFile || logoImageFile) {
+          throw new Error(
+            'Uploading new hero or logo images requires the store server. Remove the selected file to save text and color changes in Cloud Mode.'
+          );
+        }
+        await saveSiteContentDocStrict(user, contentDraft);
+        showNotice('Website content and colors saved to Cloud Firestore.');
+        await loadOverview();
+        onCatalogMutated();
+        return;
+      }
+
       const fd = new FormData();
       Object.entries(contentDraft).forEach(([k, v]) => {
         if (v === undefined || v === null) return;
@@ -798,6 +883,14 @@ export function AdminDashboard({
   const handleHeroVideoUpload = async (file: File | null) => {
     if (!file) return;
     setHeroVideoStatus(null);
+    if (!backendConnected) {
+      setHeroVideoStatus({
+        type: 'error',
+        message: 'Uploading hero banner videos requires the store server connection.',
+      });
+      if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
+      return;
+    }
     if (file.size <= 0) {
       setHeroVideoStatus({ type: 'error', message: 'The selected video file is empty.' });
       if (heroVideoInputRef.current) heroVideoInputRef.current.value = '';
@@ -985,17 +1078,21 @@ export function AdminDashboard({
     const previousFit = contentDraft.heroVideoFit || 'auto';
     setContentDraft({ ...contentDraft, heroVideoFit: fit });
     try {
-      const res = await apiFetch<{ siteContent: SiteContent }>(
-        '/api/admin/site-content',
-        {
-          method: 'PUT',
-          body: JSON.stringify({ heroVideoFit: fit }),
-        },
-        true
-      );
-      if (res?.siteContent) {
-        setContentDraft(res.siteContent);
-        syncSiteContentDoc(user, res.siteContent).catch(() => {});
+      if (!backendConnected) {
+        await saveSiteContentDocStrict(user, { ...contentDraft, heroVideoFit: fit });
+      } else {
+        const res = await apiFetch<{ siteContent: SiteContent }>(
+          '/api/admin/site-content',
+          {
+            method: 'PUT',
+            body: JSON.stringify({ heroVideoFit: fit }),
+          },
+          true
+        );
+        if (res?.siteContent) {
+          setContentDraft(res.siteContent);
+          syncSiteContentDoc(user, res.siteContent).catch(() => {});
+        }
       }
       setHeroVideoStatus({
         type: 'success',
@@ -1019,6 +1116,13 @@ export function AdminDashboard({
   };
 
   const handleRemoveHeroVideo = async () => {
+    if (!backendConnected) {
+      setHeroVideoStatus({
+        type: 'error',
+        message: 'Removing the banner video requires the store server connection.',
+      });
+      return;
+    }
     setHeroVideoUploading(true);
     setHeroVideoStatus(null);
     try {
@@ -1055,11 +1159,16 @@ export function AdminDashboard({
     if (!newCategoryName.trim()) return;
     setError('');
     try {
-      await apiFetch(
-        '/api/admin/categories',
-        { method: 'POST', body: JSON.stringify({ name: newCategoryName.trim() }) },
-        true
-      );
+      if (!backendConnected) {
+        const nextOrder = data?.categories.length ?? 0;
+        await saveCategoryDocStrict(user, newCategoryName.trim(), nextOrder);
+      } else {
+        await apiFetch(
+          '/api/admin/categories',
+          { method: 'POST', body: JSON.stringify({ name: newCategoryName.trim() }) },
+          true
+        );
+      }
       setNewCategoryName('');
       showNotice('Category added.');
       await loadOverview();
@@ -1074,11 +1183,25 @@ export function AdminDashboard({
     if (!editingCategory) return;
     setError('');
     try {
-      await apiFetch(
-        '/api/admin/categories',
-        { method: 'PUT', body: JSON.stringify(editingCategory) },
-        true
-      );
+      if (!backendConnected) {
+        const idx = data?.categories.indexOf(editingCategory.oldName) ?? 0;
+        const affectedBooks = (data?.books || []).filter(
+          (b) => b.category === editingCategory.oldName
+        );
+        await renameCategoryDocStrict(
+          user,
+          editingCategory.oldName,
+          editingCategory.newName,
+          idx >= 0 ? idx : 0,
+          affectedBooks
+        );
+      } else {
+        await apiFetch(
+          '/api/admin/categories',
+          { method: 'PUT', body: JSON.stringify(editingCategory) },
+          true
+        );
+      }
       setEditingCategory(null);
       showNotice('Category renamed and synced to existing books.');
       await loadOverview();
@@ -1091,11 +1214,15 @@ export function AdminDashboard({
   const handleDeleteCategory = async (name: string) => {
     setError('');
     try {
-      await apiFetch(
-        `/api/admin/categories/${encodeURIComponent(name)}`,
-        { method: 'DELETE' },
-        true
-      );
+      if (!backendConnected) {
+        await deleteCategoryDocStrict(user, name);
+      } else {
+        await apiFetch(
+          `/api/admin/categories/${encodeURIComponent(name)}`,
+          { method: 'DELETE' },
+          true
+        );
+      }
       showNotice(`Deleted category "${name}".`);
       await loadOverview();
       onCatalogMutated();
@@ -1117,7 +1244,11 @@ export function AdminDashboard({
         rating: Number(testimonialForm.rating),
         bookTitle: testimonialForm.bookTitle,
       };
-      if (testimonialForm.id) {
+      if (!backendConnected) {
+        const id = testimonialForm.id || `tm-${Date.now().toString(36)}`;
+        await saveTestimonialDocStrict(user, { id, ...payload });
+        showNotice(testimonialForm.id ? 'Testimonial updated.' : 'Testimonial published.');
+      } else if (testimonialForm.id) {
         await apiFetch(
           `/api/admin/testimonials/${encodeURIComponent(testimonialForm.id)}`,
           { method: 'PUT', body: JSON.stringify(payload) },
@@ -1138,7 +1269,11 @@ export function AdminDashboard({
 
   const handleDeleteTestimonial = async (id: string) => {
     try {
-      await apiFetch(`/api/admin/testimonials/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+      if (!backendConnected) {
+        await deleteTestimonialDocStrict(user, id);
+      } else {
+        await apiFetch(`/api/admin/testimonials/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+      }
       showNotice('Testimonial removed.');
       await loadOverview();
       onCatalogMutated();
@@ -1149,6 +1284,10 @@ export function AdminDashboard({
 
   // --- Reader review moderation ---
   const handleSetReviewStatus = async (id: string, status: 'published' | 'pending' | 'hidden') => {
+    if (!backendConnected) {
+      setError('Review moderation requires the store server connection.');
+      return;
+    }
     setError('');
     setReviewBusyId(id);
     try {
@@ -1168,6 +1307,10 @@ export function AdminDashboard({
   };
 
   const handleDeleteReview = async (id: string) => {
+    if (!backendConnected) {
+      setError('Review moderation requires the store server connection.');
+      return;
+    }
     setError('');
     setReviewBusyId(id);
     try {
@@ -1184,6 +1327,10 @@ export function AdminDashboard({
 
   const handleCreateReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!backendConnected) {
+      setError('Managing reader reviews requires the store server connection.');
+      return;
+    }
     setError('');
     try {
       await apiFetch(
@@ -1391,6 +1538,63 @@ export function AdminDashboard({
     let isNewlyCreated = !editingBook;
 
     try {
+      if (!backendConnected) {
+        if (pdfFile || coverFile) {
+          throw new Error(
+            'Uploading PDF or cover image files requires the store server. Remove the attached file(s) to save book details in Cloud Mode.'
+          );
+        }
+        const nowIso = new Date().toISOString();
+        const bookId =
+          activeBook?.id || `bk-${safeDocId(bookForm.title)}-${Date.now().toString(36)}`;
+        const nextBook: Book = {
+          id: bookId,
+          title: bookForm.title.trim(),
+          subtitle: bookForm.subtitle.trim() || undefined,
+          author: bookForm.author.trim() || 'Wisdom Press',
+          isOwnPublication: bookForm.isOwnPublication,
+          category: bookForm.category,
+          description: bookForm.description.trim(),
+          summary: bookForm.summary.trim(),
+          previewExcerpt: bookForm.previewExcerpt.trim(),
+          priceUgx: Number(bookForm.priceUgx) || 0,
+          compareAtPriceUgx: bookForm.compareAtPriceUgx
+            ? Number(bookForm.compareAtPriceUgx)
+            : undefined,
+          format: bookForm.format,
+          pages: Math.max(1, Number(bookForm.pages) || 1),
+          language: bookForm.language.trim() || 'English',
+          isbn: bookForm.isbn.trim() || undefined,
+          publishedYear: Number(bookForm.publishedYear) || new Date().getFullYear(),
+          coverUrl: activeBook?.coverUrl || '',
+          featured: bookForm.featured,
+          bestseller: bookForm.bestseller,
+          newArrival: bookForm.newArrival,
+          hasPdf: activeBook?.hasPdf || false,
+          downloadCount: activeBook?.downloadCount || 0,
+          rating: activeBook?.rating ?? 5,
+          reviewCount: activeBook?.reviewCount || 0,
+          hardCopyEnabled: bookForm.hardCopyEnabled,
+          hardCopyPriceUgx: bookForm.hardCopyPriceUgx
+            ? Number(bookForm.hardCopyPriceUgx)
+            : null,
+          hardCopyStock: bookForm.hardCopyStock ? Number(bookForm.hardCopyStock) : null,
+          createdAt: activeBook?.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
+        await saveBookDocStrict(user, nextBook);
+        showNotice(
+          isNewlyCreated
+            ? `Added "${bookForm.title}" to Cloud Firestore.`
+            : `Updated "${bookForm.title}" in Cloud Firestore.`
+        );
+        setBookModalOpen(false);
+        resetBookUploadState();
+        await loadOverview();
+        onCatalogMutated();
+        return;
+      }
+
       const fd = new FormData();
       Object.entries(bookForm).forEach(([k, v]) => fd.append(k, String(v)));
       if (coverFile) fd.append('cover', coverFile);
@@ -1530,8 +1734,12 @@ export function AdminDashboard({
     setDeletingBookId(book.id);
     setError('');
     try {
-      await apiFetch(`/api/admin/books/${encodeURIComponent(book.id)}`, { method: 'DELETE' }, true);
-      deleteBookDoc(user, book.id).catch(() => {});
+      if (!backendConnected) {
+        await deleteBookDocStrict(user, book.id);
+      } else {
+        await apiFetch(`/api/admin/books/${encodeURIComponent(book.id)}`, { method: 'DELETE' }, true);
+        deleteBookDoc(user, book.id).catch(() => {});
+      }
       setConfirmDeleteBookId(null);
       setConfirmDeleteModal(false);
       if (editingBook?.id === book.id) {
@@ -1550,6 +1758,10 @@ export function AdminDashboard({
 
   // --- Orders ---
   const handleUpdateOrderStatus = async (orderId: string, status: Order['status']) => {
+    if (!backendConnected) {
+      setError('Managing orders requires the store server connection.');
+      return;
+    }
     setError('');
     try {
       await apiFetch(
@@ -1572,6 +1784,10 @@ export function AdminDashboard({
     orderId: string,
     fulfillmentStatus: NonNullable<Order['fulfillmentStatus']>
   ) => {
+    if (!backendConnected) {
+      setError('Updating fulfillment status requires the store server connection.');
+      return;
+    }
     setError('');
     try {
       await apiFetch(
@@ -1587,6 +1803,10 @@ export function AdminDashboard({
   };
 
   const handleResendReceipt = async (orderId: string) => {
+    if (!backendConnected) {
+      setError('Resending receipt emails requires the store server connection.');
+      return;
+    }
     try {
       const res = await apiFetch<{ emailStatus: string }>(
         `/api/admin/orders/${encodeURIComponent(orderId)}/resend`,
@@ -1609,19 +1829,36 @@ export function AdminDashboard({
     e.preventDefault();
     setError('');
     try {
-      await apiFetch(
-        '/api/admin/coupons',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            ...couponForm,
-            discountValue: Number(couponForm.discountValue),
-            minOrderUgx: Number(couponForm.minOrderUgx),
-            maxUses: Number(couponForm.maxUses),
-          }),
-        },
-        true
-      );
+      if (!backendConnected) {
+        const code = couponForm.code.trim().toUpperCase();
+        await saveCouponDocStrict(user, {
+          id: `cp-${safeDocId(code)}-${Date.now().toString(36)}`,
+          code,
+          title: couponForm.title.trim() || code,
+          description: couponForm.description.trim(),
+          discountType: couponForm.discountType,
+          discountValue: Number(couponForm.discountValue),
+          minOrderUgx: Number(couponForm.minOrderUgx),
+          maxUses: Number(couponForm.maxUses),
+          usedCount: 0,
+          active: true,
+          expiresAt: '2027-12-31T23:59:59.000Z',
+        });
+      } else {
+        await apiFetch(
+          '/api/admin/coupons',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              ...couponForm,
+              discountValue: Number(couponForm.discountValue),
+              minOrderUgx: Number(couponForm.minOrderUgx),
+              maxUses: Number(couponForm.maxUses),
+            }),
+          },
+          true
+        );
+      }
       setCouponForm({
         code: '',
         title: '',
@@ -1641,11 +1878,15 @@ export function AdminDashboard({
 
   const handleToggleCoupon = async (c: Coupon) => {
     try {
-      await apiFetch(
-        `/api/admin/coupons/${encodeURIComponent(c.id)}`,
-        { method: 'PUT', body: JSON.stringify({ active: !c.active }) },
-        true
-      );
+      if (!backendConnected) {
+        await saveCouponDocStrict(user, { ...c, active: !c.active });
+      } else {
+        await apiFetch(
+          `/api/admin/coupons/${encodeURIComponent(c.id)}`,
+          { method: 'PUT', body: JSON.stringify({ active: !c.active }) },
+          true
+        );
+      }
       await loadOverview();
       onCatalogMutated();
     } catch (err) {
@@ -1655,7 +1896,11 @@ export function AdminDashboard({
 
   const handleDeleteCoupon = async (c: Coupon) => {
     try {
-      await apiFetch(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'DELETE' }, true);
+      if (!backendConnected) {
+        await deleteCouponDocStrict(user, c.id);
+      } else {
+        await apiFetch(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'DELETE' }, true);
+      }
       showNotice(`Deleted promo code ${c.code}.`);
       await loadOverview();
       onCatalogMutated();
@@ -1669,12 +1914,16 @@ export function AdminDashboard({
     e.preventDefault();
     if (!settingsDraft) return;
     try {
-      const saved = await apiFetch<{ settings: StoreSettings }>(
-        '/api/admin/settings',
-        { method: 'PUT', body: JSON.stringify(settingsDraft) },
-        true
-      );
-      if (saved?.settings) syncSettingsDoc(user, saved.settings).catch(() => {});
+      if (!backendConnected) {
+        await saveSettingsDocStrict(user, settingsDraft);
+      } else {
+        const saved = await apiFetch<{ settings: StoreSettings }>(
+          '/api/admin/settings',
+          { method: 'PUT', body: JSON.stringify(settingsDraft) },
+          true
+        );
+        if (saved?.settings) syncSettingsDoc(user, saved.settings).catch(() => {});
+      }
       showNotice('Store identity and delivery settings saved.');
       await loadOverview();
       onCatalogMutated();
@@ -1944,6 +2193,45 @@ export function AdminDashboard({
         </button>
       </div>
 
+      {!backendConnected && (
+        <div
+          role="status"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <Cloud className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">Cloud Mode active (store server unreachable)</p>
+              <p className="text-amber-900/90 leading-relaxed">
+                Changes to site content, brand colors, settings, books, categories, promotions, and
+                testimonials save directly to Cloud Firestore. Orders, customer lists, download
+                logs, PDF/video/logo uploads, review moderation, and Google Sheets sync require the
+                store server.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadOverview()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100/60 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Retry Server
+            </button>
+            <button
+              type="button"
+              onClick={handleAdminSignOut}
+              disabled={signingIn}
+              className="inline-flex items-center gap-1 rounded-sm border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100/60 disabled:opacity-60 cursor-pointer"
+            >
+              <LogOut className="h-3 w-3" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
       {notice && (
         <div className="flex items-center gap-2 rounded-md border border-[#CCFBF1] bg-[#F0FDF9] px-4 py-2.5 text-xs font-medium text-[#0F766E]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -3368,20 +3656,27 @@ export function AdminDashboard({
 
       {tab === 'books' && data && (
         <div className="space-y-6">
-          <GoogleSheetsSyncPanel
-            user={user}
-            storeName={data.settings.storeName || 'Wisdom Book Store'}
-            books={data.books}
-            categories={data.categories}
-            googleSheet={data.googleSheet || null}
-            onSheetConfigChange={(nextSheet) => {
-              setData((prev) => (prev ? { ...prev, googleSheet: nextSheet } : prev));
-            }}
-            onBooksUpdated={async () => {
-              onCatalogMutated();
-              await loadOverview();
-            }}
-          />
+          {backendConnected ? (
+            <GoogleSheetsSyncPanel
+              user={user}
+              storeName={data.settings.storeName || 'Wisdom Book Store'}
+              books={data.books}
+              categories={data.categories}
+              googleSheet={data.googleSheet || null}
+              onSheetConfigChange={(nextSheet) => {
+                setData((prev) => (prev ? { ...prev, googleSheet: nextSheet } : prev));
+              }}
+              onBooksUpdated={async () => {
+                onCatalogMutated();
+                await loadOverview();
+              }}
+            />
+          ) : (
+            <div className="rounded-md border border-[#E6E9EF] bg-[#F8F9FB] px-4 py-3 text-xs text-[#526074]">
+              Google Sheets sync and PDF/cover uploads require the store server connection. Book
+              details, prices, descriptions, and flags can still be edited directly in Cloud Mode.
+            </div>
+          )}
 
           <div className="rounded-md border border-[#E6E9EF] bg-white overflow-x-auto">
           <table className="w-full text-left text-sm">
