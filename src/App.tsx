@@ -430,7 +430,7 @@ export default function App() {
               user={user}
               authReady={authReady}
               onCatalogMutated={() => loadCatalog()}
-              onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent)}
+              onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent, { persist: !draft })}
             />
           )}
         </main>
