@@ -11,7 +11,7 @@ import {
   Minimize2,
   Package,
   ShieldCheck,
-  ShoppingBag,
+  ShoppingCart,
   Star,
   Store,
   Truck,
@@ -681,8 +681,8 @@ export function BookDetailModal({
                     }}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-3 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
-                    <ShoppingBag className="h-4 w-4 text-brand-accent-light" />
-                    <span>Add to Bag</span>
+                    <ShoppingCart className="h-4 w-4 text-brand-accent-light" />
+                    <span>Add to Cart</span>
                   </button>
 
                   <button

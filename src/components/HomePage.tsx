@@ -5,7 +5,7 @@ import {
   Check,
   Copy,
   Search,
-  ShoppingBag,
+  ShoppingCart,
   Star,
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
@@ -654,7 +654,7 @@ export function HomePage({
                           onClick={() => onAddToCart(book, 'digital')}
                           className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-primary px-5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
-                          <ShoppingBag className="h-3.5 w-3.5 text-brand-accent-light" />
+                          <ShoppingCart className="h-3.5 w-3.5 text-brand-accent-light" />
                           Add PDF
                         </button>
                       </div>
