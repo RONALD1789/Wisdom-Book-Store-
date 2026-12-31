@@ -803,6 +803,8 @@ export function BookDetailModal({
           <img
             src={book.coverUrl}
             alt={book.title}
+            loading="lazy"
+            decoding="async"
             className="max-h-[90vh] max-w-[92vw] object-contain rounded-sm shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />

@@ -1,17 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { CheckCircle2, Loader2, X } from 'lucide-react';
-import { AccountPage } from './components/AccountPage.tsx';
-import { AdminDashboard } from './components/AdminDashboard.tsx';
-import { BookDetailModal } from './components/BookDetailModal.tsx';
-import { CartDrawer } from './components/CartDrawer.tsx';
-import { CatalogPage, type CatalogSort, type FormatFilter } from './components/CatalogPage.tsx';
-import { CheckoutModal } from './components/CheckoutModal.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Footer } from './components/Footer.tsx';
 import { Header, type AppPage } from './components/Header.tsx';
 import { HomePage } from './components/HomePage.tsx';
-import { OffersPage } from './components/OffersPage.tsx';
+import type { CatalogSort, FormatFilter } from './components/CatalogPage.tsx';
+
+// Split the heavy, non-critical screens into their own chunks so the storefront
+// lands fast on mobile data. AdminDashboard alone is the largest module here.
+const AccountPage = lazy(() =>
+  import('./components/AccountPage.tsx').then((m) => ({ default: m.AccountPage }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/AdminDashboard.tsx').then((m) => ({ default: m.AdminDashboard }))
+);
+const BookDetailModal = lazy(() =>
+  import('./components/BookDetailModal.tsx').then((m) => ({ default: m.BookDetailModal }))
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer.tsx').then((m) => ({ default: m.CartDrawer }))
+);
+const CatalogPage = lazy(() =>
+  import('./components/CatalogPage.tsx').then((m) => ({ default: m.CatalogPage }))
+);
+const CheckoutModal = lazy(() =>
+  import('./components/CheckoutModal.tsx').then((m) => ({ default: m.CheckoutModal }))
+);
+const OffersPage = lazy(() =>
+  import('./components/OffersPage.tsx').then((m) => ({ default: m.OffersPage }))
+);
+
+const pageFallback = (
+  <div className="flex flex-col items-center justify-center py-32 text-sm text-muted">
+    <Loader2 className="h-7 w-7 animate-spin text-brand-primary mb-3" />
+    Loading…
+  </div>
+);
 import { apiFetch } from './lib/api.ts';
 import {
   detectPreferredCurrency,
@@ -356,6 +381,7 @@ export default function App() {
         />
 
         <main className="flex-1">
+          <Suspense fallback={pageFallback}>
           {catalogLoading ? (
             <div className="flex flex-col items-center justify-center py-32 text-sm text-muted">
               <Loader2 className="h-7 w-7 animate-spin text-brand-primary mb-3" />
@@ -436,6 +462,7 @@ export default function App() {
               onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent, { persist: !draft })}
             />
           )}
+          </Suspense>
         </main>
 
         <Footer
@@ -446,6 +473,7 @@ export default function App() {
           onSelectCategory={handleSelectCategory}
         />
 
+        <Suspense fallback={null}>
         <BookDetailModal
           book={selectedBook}
           allBooks={books}
@@ -498,6 +526,7 @@ export default function App() {
           onOrderCompleted={handleOrderCompleted}
           initialCompletedOrder={verifiedCallbackOrder}
         />
+        </Suspense>
 
         {toast && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-sm bg-brand-primary px-5 py-3 text-xs font-medium text-on-dark shadow-xl border border-brand-accent/45 tracking-[0.01em]">
