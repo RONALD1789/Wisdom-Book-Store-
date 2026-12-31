@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { signInWithPopup, type User } from 'firebase/auth';
+import {
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   AlertCircle,
   BarChart3,
   BookOpen,
   CheckCircle2,
   Download,
+  Eye,
+  EyeOff,
   FolderKanban,
   LayoutTemplate,
   Loader2,
   Lock,
+  LogOut,
   Mail,
   MessageSquareQuote,
   Pencil,
@@ -271,6 +282,13 @@ export function AdminDashboard({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
+  const [authActionBusy, setAuthActionBusy] = useState<
+    'google' | 'credentials' | 'reset' | 'verify' | 'refresh' | 'signout' | null
+  >(null);
 
   // Site Content editor state
   const [contentDraft, setContentDraft] = useState<SiteContent | null>(null);
@@ -443,15 +461,162 @@ export function AdminDashboard({
     };
   }, []);
 
+  const mapAdminAuthError = (err: unknown): string => {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : '';
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Invalid email or password. Please check your credentials and try again.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/too-many-requests':
+        return 'Too many attempts. Please wait a few minutes and try again.';
+      case 'auth/operation-not-allowed':
+        return 'Email and password sign-in is not enabled yet in Firebase Console. Enable Email/Password under Authentication → Sign-in method, or continue with Google.';
+      case 'auth/user-disabled':
+        return 'This account has been disabled.';
+      case 'auth/popup-closed-by-user':
+        return 'Google sign-in was closed before completing.';
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the sign-in popup. Please allow popups and try again.';
+      case 'auth/network-request-failed':
+        return 'Network error while signing in. Check your connection and try again.';
+      default:
+        return err instanceof Error && err.message && !code
+          ? err.message
+          : 'Sign-in failed. Please try again.';
+    }
+  };
+
   const handleSignIn = async () => {
     setSigningIn(true);
+    setAuthActionBusy('google');
     setError('');
+    setAuthNotice('');
     try {
       await signInWithPopup(auth, googleProvider);
+      setAdminPasswordInput('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in canceled.');
+      setError(mapAdminAuthError(err));
     } finally {
       setSigningIn(false);
+      setAuthActionBusy(null);
+    }
+  };
+
+  const handleCredentialsSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = adminEmailInput.trim();
+    if (!email || !adminPasswordInput) {
+      setError('Please enter both your email address and password.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthActionBusy('credentials');
+    setError('');
+    setAuthNotice('');
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, adminPasswordInput);
+      setAdminPasswordInput('');
+      if (!cred.user.emailVerified) {
+        setAuthNotice(
+          'Your email address is not verified yet. Send a verification email below before opening the dashboard.'
+        );
+      }
+    } catch (err) {
+      setError(mapAdminAuthError(err));
+    } finally {
+      setSigningIn(false);
+      setAuthActionBusy(null);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const email = adminEmailInput.trim();
+    if (!email) {
+      setError('Enter your administrator email address above to receive a password reset link.');
+      return;
+    }
+    setSigningIn(true);
+    setAuthActionBusy('reset');
+    setError('');
+    setAuthNotice('');
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setAuthNotice(
+        'If an account exists for that email, a password reset link has been sent to your inbox.'
+      );
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+          ? err.code
+          : '';
+      if (code === 'auth/user-not-found') {
+        setAuthNotice(
+          'If an account exists for that email, a password reset link has been sent to your inbox.'
+        );
+      } else {
+        setError(mapAdminAuthError(err));
+      }
+    } finally {
+      setSigningIn(false);
+      setAuthActionBusy(null);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setSigningIn(true);
+    setAuthActionBusy('verify');
+    setError('');
+    setAuthNotice('');
+    try {
+      await sendEmailVerification(user);
+      setAuthNotice(`Verification email sent to ${user.email}. Open the link, then click Check again.`);
+    } catch (err) {
+      setError(mapAdminAuthError(err));
+    } finally {
+      setSigningIn(false);
+      setAuthActionBusy(null);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setSigningIn(true);
+    setAuthActionBusy('refresh');
+    setError('');
+    setAuthNotice('');
+    try {
+      await reload(user);
+      await user.getIdToken(true);
+      await loadOverview();
+    } catch (err) {
+      setError(mapAdminAuthError(err));
+    } finally {
+      setSigningIn(false);
+      setAuthActionBusy(null);
+    }
+  };
+
+  const handleAdminSignOut = async () => {
+    setSigningIn(true);
+    setAuthActionBusy('signout');
+    setError('');
+    setAuthNotice('');
+    try {
+      await signOut(auth);
+      setData(null);
+      setAdminPasswordInput('');
+    } catch (err) {
+      setError(mapAdminAuthError(err));
+    } finally {
+      setSigningIn(false);
+      setAuthActionBusy(null);
     }
   };
 
@@ -1538,29 +1703,199 @@ export function AdminDashboard({
 
   if (!user || (!data && !loading)) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <div className="rounded-lg border border-[#E6E9EF] bg-white p-8 sm:p-10 shadow-sm space-y-4">
-          <Lock className="h-9 w-9 text-[#9E7426] mx-auto" />
-          <h1 className="font-serif text-3xl font-semibold text-[#0B1F3A]">
-            Store Administrator Access
-          </h1>
-          <p className="text-sm text-[#526074] leading-relaxed">
-            Sign in with the authorized store administrator account to edit every page, image, category, book, testimonial, order, promotion, and store setting.
-          </p>
+      <div className="mx-auto max-w-md px-4 py-14 sm:py-20">
+        <div className="rounded-lg border border-[#E6E9EF] bg-white p-7 sm:p-9 shadow-sm space-y-5">
+          <div className="text-center space-y-2">
+            <Lock className="h-9 w-9 text-brand-accent-dark mx-auto" />
+            <h1 className="font-serif text-3xl font-semibold text-heading">
+              Store Administrator Access
+            </h1>
+            <p className="text-sm text-body leading-relaxed">
+              Sign in with your administrator email and password or your Google account.
+            </p>
+          </div>
+
+          {user && (
+            <div className="rounded-md border border-[#DCE1E8] bg-[#F7F8FA] p-3.5 text-xs text-body space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-heading">Currently signed in</p>
+                  <p className="truncate text-muted">{user.email || 'Authenticated account'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAdminSignOut}
+                  disabled={signingIn}
+                  className="inline-flex items-center gap-1 rounded-sm border border-[#DCE1E8] bg-white px-2.5 py-1 text-[11px] font-semibold text-heading hover:bg-[#F0F2F5] disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  <LogOut className="h-3 w-3" />
+                  Sign out
+                </button>
+              </div>
+              {!user.emailVerified && (
+                <div className="space-y-2 pt-1 border-t border-[#E6E9EF]">
+                  <p className="text-amber-800">
+                    This email address is not verified yet. Verify it to unlock administrator access.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={signingIn}
+                      className="inline-flex items-center gap-1.5 rounded-sm bg-brand-primary px-3 py-1.5 text-[11px] font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
+                    >
+                      {authActionBusy === 'verify' && <Loader2 className="h-3 w-3 animate-spin" />}
+                      Send verification email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRefreshVerification}
+                      disabled={signingIn}
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-[#DCE1E8] bg-white px-3 py-1.5 text-[11px] font-semibold text-heading hover:bg-[#F0F2F5] disabled:opacity-60 cursor-pointer"
+                    >
+                      {authActionBusy === 'refresh' && <Loader2 className="h-3 w-3 animate-spin" />}
+                      Check again
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {error && (
-            <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 text-left">
-              <AlertCircle className="h-4 w-4 shrink-0" />
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
+
+          {authNotice && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{authNotice}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleCredentialsSignIn} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-login-email"
+                className="block text-xs font-semibold text-heading"
+              >
+                Email address
+              </label>
+              <input
+                id="admin-login-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={adminEmailInput}
+                onChange={(e) => setAdminEmailInput(e.target.value)}
+                placeholder="admin@wisdombookstore.com"
+                disabled={signingIn}
+                className="w-full rounded-md border border-[#DCE1E8] bg-white px-3.5 py-2.5 text-sm text-heading placeholder:text-muted/70 focus:border-brand-primary focus:outline-none disabled:opacity-60"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="admin-login-password"
+                  className="block text-xs font-semibold text-heading"
+                >
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  disabled={signingIn}
+                  className="text-xs font-medium text-brand-accent-dark hover:underline disabled:opacity-60 cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  id="admin-login-password"
+                  name="password"
+                  type={showAdminPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={adminPasswordInput}
+                  onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  placeholder="Enter your password"
+                  disabled={signingIn}
+                  className="w-full rounded-md border border-[#DCE1E8] bg-white pl-3.5 pr-10 py-2.5 text-sm text-heading placeholder:text-muted/70 focus:border-brand-primary focus:outline-none disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPassword((prev) => !prev)}
+                  aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-heading cursor-pointer"
+                >
+                  {showAdminPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-5 py-3 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer transition-colors"
+            >
+              {authActionBusy === 'credentials' && <Loader2 className="h-4 w-4 animate-spin" />}
+              Sign In with Email &amp; Password
+            </button>
+          </form>
+
+          <div className="relative flex items-center gap-3 py-0.5">
+            <span className="h-px flex-1 bg-[#E6E9EF]" aria-hidden="true" />
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+              or
+            </span>
+            <span className="h-px flex-1 bg-[#E6E9EF]" aria-hidden="true" />
+          </div>
+
           <button
             type="button"
             onClick={handleSignIn}
             disabled={signingIn}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#132D52] disabled:opacity-60 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded-md border border-[#DCE1E8] bg-white px-5 py-3 text-sm font-semibold text-heading hover:bg-[#F7F8FA] disabled:opacity-60 cursor-pointer transition-colors"
           >
-            {signingIn && <Loader2 className="h-4 w-4 animate-spin" />}
-            {user ? 'Switch Account' : 'Sign In as Administrator'}
+            {authActionBusy === 'google' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                />
+              </svg>
+            )}
+            {user ? 'Switch Google Account' : 'Continue with Google'}
           </button>
         </div>
       </div>
