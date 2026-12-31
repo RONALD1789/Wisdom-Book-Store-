@@ -239,7 +239,7 @@ export function CatalogPage({
 
         {/* Minimal Underline Category Tabs */}
         <div
-          className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-b border-[#E6E9EF]"
+          className="catalog-page__categories mt-6 flex flex-nowrap gap-x-6 gap-y-2 border-b border-[#E6E9EF]"
           role="group"
           aria-label="Filter by book category"
         >
