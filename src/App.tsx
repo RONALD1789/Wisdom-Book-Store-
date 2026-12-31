@@ -113,6 +113,9 @@ export default function App() {
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigStatus>(DEFAULT_PAYMENT_CONFIG);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
+  // False when the storefront had to fall back to the offline catalog because
+  // its API could not be reached. Checkout surfaces this honestly.
+  const [backendOnline, setBackendOnline] = useState(true);
 
   const [currency, setCurrency] = useState<CurrencyCode>(detectPreferredCurrency);
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,10 +192,12 @@ export default function App() {
         throw new Error('Invalid catalog payload');
       }
       applyCatalog(res);
+      setBackendOnline(true);
     } catch {
       try {
         const fallback = await loadCatalogFromFirestoreOrFallback();
         applyCatalog(fallback);
+        setBackendOnline(false);
       } catch (err) {
         setCatalogError(err instanceof Error ? err.message : 'Unable to load bookstore catalog.');
       }
@@ -497,6 +502,12 @@ export default function App() {
           ugxPerUsd={exchangeRate.ugxPerUsd}
           hardCopyDeliveryFeeUgx={settings.hardCopyDeliveryFeeUgx || 0}
           appliedCoupon={appliedCoupon}
+          backendOnline={backendOnline}
+          storeContact={{
+            mtnPhone: settings.mtnPhone,
+            airtelPhone: settings.airtelPhone,
+            supportEmail: settings.supportEmail,
+          }}
           onApplyCoupon={setAppliedCoupon}
           onClose={() => setCartOpen(false)}
           onUpdateQty={handleUpdateQty}
@@ -518,6 +529,13 @@ export default function App() {
           userName={user?.displayName}
           userEmail={user?.email}
           paymentConfig={paymentConfig}
+          backendOnline={backendOnline}
+          storeContact={{
+            mtnPhone: settings.mtnPhone,
+            airtelPhone: settings.airtelPhone,
+            supportEmail: settings.supportEmail,
+          }}
+          onRetryBackend={() => loadCatalog()}
           onCurrencyChange={handleCurrencyChange}
           onClose={() => {
             setCheckoutOpen(false);

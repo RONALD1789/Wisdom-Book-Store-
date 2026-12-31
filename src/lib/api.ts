@@ -1,5 +1,47 @@
 import { getIdTokenOrNull } from './firebase.ts';
 
+/**
+ * The storefront and its API can live on different hosts (for example a static
+ * Vercel site talking to an Express server on Render). Set VITE_API_BASE_URL at
+ * build time to point every request at that server; leave it empty to keep the
+ * same-origin /api/* behaviour.
+ */
+const RAW_API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').trim();
+export const API_BASE = RAW_API_BASE.replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (!API_BASE) return path;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+/** Thrown when the request never reached a working API (wrong host, 404, HTML). */
+export class ApiUnavailableError extends Error {
+  constructor(
+    message = 'We could not reach the store server just now. Please try again in a moment.'
+  ) {
+    super(message);
+    this.name = 'ApiUnavailableError';
+  }
+}
+
+export function isBackendUnavailable(error: unknown): boolean {
+  return error instanceof ApiUnavailableError;
+}
+
+/** Keeps server/proxy noise out of customer-facing messages. */
+export function cleanErrorMessage(raw: string, fallback: string): string {
+  const text = String(raw || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text || text.length < 3) return fallback;
+  if (/^<!?doctype|^the page could not be found|^not_found|^cannot get |^404|^internal server error/i.test(text)) {
+    return fallback;
+  }
+  return text.length > 180 ? `${text.slice(0, 177)}...` : text;
+}
+
 export async function apiFetch<T>(
   url: string,
   options: RequestInit = {},
@@ -18,30 +60,52 @@ export async function apiFetch<T>(
     throw new Error('Please sign in to continue.');
   }
 
-  const resp = await fetch(url, {
-    cache: 'no-store',
-    ...options,
-    headers,
-  });
+  let resp: Response;
+  try {
+    resp = await fetch(apiUrl(url), {
+      cache: 'no-store',
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiUnavailableError();
+  }
 
   const contentType = (resp.headers.get('content-type') || '').toLowerCase();
   const text = await resp.text();
-  if (contentType.includes('text/html') || text.trimStart().startsWith('<!doctype') || text.trimStart().startsWith('<html')) {
-    throw new Error('Backend API is unavailable on this deployment.');
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    text.trimStart().startsWith('<!doctype') ||
+    text.trimStart().startsWith('<html');
+
+  if (looksLikeHtml) {
+    // A static host answered with its SPA shell: there is no API behind this URL.
+    throw new ApiUnavailableError();
   }
+
   let data: unknown = null;
+  let parsed = true;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
+    parsed = false;
     data = { error: text || 'Unexpected server response' };
   }
 
   if (!resp.ok) {
-    const errMsg =
+    // 404/5xx with a body that is not our JSON error shape means the API is not there.
+    if (!parsed && (resp.status === 404 || resp.status >= 500)) {
+      throw new ApiUnavailableError();
+    }
+    const rawMsg =
       data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
         ? data.error
-        : `Request failed (${resp.status})`;
-    throw new Error(errMsg);
+        : '';
+    throw new Error(cleanErrorMessage(rawMsg, `Request failed (${resp.status})`));
+  }
+
+  if (!parsed) {
+    throw new ApiUnavailableError();
   }
 
   return data as T;
@@ -68,7 +132,7 @@ export async function apiUploadWithProgress<T>(
 
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(method, url, true);
+    xhr.open(method, apiUrl(url), true);
     xhr.timeout = timeoutMs;
     if (token) {
       xhr.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -102,15 +166,15 @@ export async function apiUploadWithProgress<T>(
         return;
       }
 
-      const errMsg =
+      const rawMsg =
         data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
           ? data.error
-          : `Upload failed (${xhr.status})`;
-      reject(new Error(errMsg));
+          : '';
+      reject(new Error(cleanErrorMessage(rawMsg, `Upload failed (${xhr.status})`)));
     };
 
     xhr.onerror = () => {
-      reject(new Error('Network error during upload. Please check your connection and try again.'));
+      reject(new ApiUnavailableError('Upload could not reach the store server. Check your connection and try again.'));
     };
 
     xhr.ontimeout = () => {

@@ -1,6 +1,7 @@
 import { Minus, Plus, ShoppingCart, Tag, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api.ts';
+import { ManualOrderHelp } from './ManualOrderHelp.tsx';
 import { formatMoney } from '../lib/currency.ts';
 import {
   getCartItemEdition,
@@ -24,6 +25,9 @@ interface CartDrawerProps {
   onUpdateQty: (bookId: string, qty: number, edition: OrderEdition) => void;
   onRemove: (bookId: string, edition: OrderEdition) => void;
   onCheckout: () => void;
+  /** False when the store API is unreachable; online payment will not work. */
+  backendOnline?: boolean;
+  storeContact?: { mtnPhone?: string; airtelPhone?: string; supportEmail?: string };
 }
 
 export function CartDrawer({
@@ -39,6 +43,8 @@ export function CartDrawer({
   onUpdateQty,
   onRemove,
   onCheckout,
+  backendOnline = true,
+  storeContact,
 }: CartDrawerProps) {
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
   const [couponError, setCouponError] = useState('');
@@ -98,7 +104,14 @@ export function CartDrawer({
   }, 0);
   const hasHardCopy = items.some((it) => getCartItemEdition(it) === 'hard_copy');
   const discountUgx = appliedCoupon ? Math.min(subtotalUgx - 1000, appliedCoupon.discountUgx) : 0;
-  const totalUgx = Math.max(0, subtotalUgx - Math.max(0, discountUgx));
+  // Mirror the checkout default: delivery is charged when a hard copy is in the
+  // cart, and the buyer can switch to free pickup there.
+  const hasHardCopyItem = items.some((it) => getCartItemEdition(it) === 'hard_copy');
+  const estimatedDeliveryFeeUgx = hasHardCopyItem
+    ? Math.max(0, Math.round(hardCopyDeliveryFeeUgx || 0))
+    : 0;
+  const totalUgx =
+    Math.max(0, subtotalUgx - Math.max(0, discountUgx)) + estimatedDeliveryFeeUgx;
   const itemCount = items.reduce((sum, it) => sum + it.quantity, 0);
 
   const handleApplyCoupon = async () => {
@@ -366,14 +379,42 @@ export function CartDrawer({
                   {formatMoney(totalUgx, currency, ugxPerUsd)}
                 </span>
               </div>
+              {estimatedDeliveryFeeUgx > 0 && (
+                <p className="text-[11px] leading-relaxed text-muted">
+                  Includes hard copy delivery. Choose free pickup at checkout to remove it.
+                </p>
+              )}
             </div>
+
+            {!backendOnline && (
+              <div className="rounded-sm border border-brand-accent/50 bg-brand-accent-soft p-3 space-y-2">
+                <p className="text-[11px] leading-relaxed text-body">
+                  Online payment is unavailable right now, so checkout cannot take payment. Send
+                  us this order and we will confirm it with you.
+                </p>
+                <ManualOrderHelp
+                  mtnPhone={storeContact?.mtnPhone}
+                  airtelPhone={storeContact?.airtelPhone}
+                  supportEmail={storeContact?.supportEmail}
+                  message={[
+                    'Hello Wisdom Book Store, I would like to order:',
+                    ...items.map(
+                      (it) =>
+                        `- ${it.quantity}x ${it.book.title} (${getEditionLabel(getCartItemEdition(it))})`
+                    ),
+                    `Total: ${formatMoney(totalUgx, currency, ugxPerUsd)}`,
+                  ].join('\n')}
+                  compact
+                />
+              </div>
+            )}
 
             <button
               type="button"
               onClick={onCheckout}
               className="w-full rounded-sm bg-brand-primary px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-on-dark hover:bg-brand-primary-hover active:scale-[0.99] transition-all cursor-pointer"
             >
-              Proceed to Secure Checkout
+              {backendOnline ? 'Proceed to Secure Checkout' : 'See order options'}
             </button>
             <p className="text-center text-[11px] text-muted tracking-[0.01em]">
               MTN MoMo · Airtel Money · Visa · Mastercard

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { ManualOrderHelp } from './ManualOrderHelp.tsx';
 import { formatMoney } from '../lib/currency.ts';
 import {
   getCartItemEdition,
@@ -37,6 +38,10 @@ interface CheckoutModalProps {
   userName?: string | null;
   userEmail?: string | null;
   paymentConfig: PaymentConfigStatus;
+  /** False when the storefront could not reach its API at all. */
+  backendOnline?: boolean;
+  storeContact?: { mtnPhone?: string; airtelPhone?: string; supportEmail?: string };
+  onRetryBackend?: () => void;
   onCurrencyChange: (code: CurrencyCode) => void;
   onClose: () => void;
   onOrderCompleted: (order: Order) => void;
@@ -56,6 +61,9 @@ export function CheckoutModal({
   userName,
   userEmail,
   paymentConfig,
+  backendOnline = true,
+  storeContact,
+  onRetryBackend,
   onCurrencyChange,
   onClose,
   onOrderCompleted,
@@ -159,6 +167,19 @@ export function CheckoutModal({
       ? Math.max(0, Math.round(hardCopyDeliveryFeeUgx || 0))
       : 0;
   const totalUgx = Math.max(1000, subtotalUgx - Math.max(0, discountUgx)) + deliveryFeeUgx;
+
+  const manualOrderMessage = [
+    'Hello Wisdom Book Store, I would like to order:',
+    ...items.map(
+      (it) =>
+        `- ${it.quantity}x ${it.book.title} (${getEditionLabel(getCartItemEdition(it))})`
+    ),
+    `Total: ${formatMoney(totalUgx, currency, ugxPerUsd)}`,
+    name.trim() ? `Name: ${name.trim()}` : '',
+    phone.trim() ? `Phone: ${phone.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const handleInitialize = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -379,17 +400,14 @@ export function CheckoutModal({
           ) : pendingSandbox ? (
             <div className="space-y-5">
               <div className="rounded-sm border border-brand-accent/50 bg-brand-accent-soft p-4">
-                <p className="text-sm font-semibold text-heading">
-                  Flutterwave API Keys Not Configured Yet
-                </p>
+                <p className="text-sm font-semibold text-heading">Preview payment</p>
                 <p className="mt-1 text-xs leading-relaxed text-body">
-                  Reference <span className="font-mono font-semibold text-heading">{pendingSandbox.txRef}</span> has been created on the server for{' '}
+                  Reference <span className="font-mono font-semibold text-heading">{pendingSandbox.txRef}</span> has been created for{' '}
                   <strong className="tabular-nums text-heading">
                     {pendingSandbox.currency} {pendingSandbox.chargedAmount.toLocaleString()}
                   </strong>
-                  . To accept live MTN MoMo, Airtel Money, Visa, and Mastercard payments, set{' '}
-                  <span className="font-mono">FLW_SECRET_KEY</span> and{' '}
-                  <span className="font-mono">FLW_WEBHOOK_HASH</span> in your environment.
+                  . No money is charged in preview mode. Confirm below to finish the order and
+                  receive your download links.
                 </p>
               </div>
 
@@ -427,13 +445,48 @@ export function CheckoutModal({
                 </button>
               </div>
             </div>
+          ) : !backendOnline ? (
+            <div className="space-y-4">
+              <div className="rounded-sm border border-brand-accent/50 bg-brand-accent-soft p-4">
+                <p className="text-sm font-semibold text-heading">
+                  Online checkout is unavailable right now
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-body">
+                  We could not reach our payment server from this device, so nothing has been
+                  charged. Send us your order directly and we will confirm payment and delivery
+                  with you personally.
+                </p>
+              </div>
+
+              <ManualOrderHelp
+                mtnPhone={storeContact?.mtnPhone}
+                airtelPhone={storeContact?.airtelPhone}
+                supportEmail={storeContact?.supportEmail}
+                message={manualOrderMessage}
+              />
+
+              {onRetryBackend && (
+                <button
+                  type="button"
+                  onClick={onRetryBackend}
+                  className="w-full rounded-sm border border-[#DCE1E8] py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-body hover:bg-[#F7F8FA] cursor-pointer"
+                >
+                  Try online checkout again
+                </button>
+              )}
+
+              <p className="text-[11px] leading-relaxed text-muted">
+                Your cart is saved on this device, so nothing is lost.
+              </p>
+            </div>
           ) : (
             <form onSubmit={handleInitialize} className="checkout-form space-y-6">
               {!paymentConfig.flutterwaveConfigured && (
                 <div className="flex items-start gap-2.5 rounded-sm border border-brand-accent/45 bg-brand-accent-soft p-3.5 text-xs text-body">
                   <AlertCircle className="h-4 w-4 text-brand-accent-dark shrink-0 mt-0.5" />
                   <span>
-                    Flutterwave live keys are not set yet. In preview mode you can test the complete server-verified order &amp; delivery workflow before going live.
+                    This store is in preview mode: payments are simulated and no money is
+                    charged. You can complete the whole order and delivery flow as a test.
                   </span>
                 </div>
               )}
@@ -723,9 +776,23 @@ export function CheckoutModal({
               </div>
 
               {error && (
-                <div role="alert" className="flex items-center gap-2 rounded-sm bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                <div className="space-y-3">
+                  <div role="alert" className="flex items-center gap-2 rounded-sm bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                  <div className="rounded-sm border border-[#E6E9EF] bg-[#F7F8FA] p-3 space-y-2">
+                    <p className="text-[11px] font-semibold text-heading">
+                      Still having trouble? Order directly instead:
+                    </p>
+                    <ManualOrderHelp
+                      mtnPhone={storeContact?.mtnPhone}
+                      airtelPhone={storeContact?.airtelPhone}
+                      supportEmail={storeContact?.supportEmail}
+                      message={manualOrderMessage}
+                      compact
+                    />
+                  </div>
                 </div>
               )}
 
