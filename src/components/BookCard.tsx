@@ -101,10 +101,18 @@ export function BookCard({
               />
             ))}
           </div>
-          <span className="font-semibold text-heading tabular-nums">
-            {book.rating.toFixed(1)}
-          </span>
-          <span className="text-muted tabular-nums">({book.reviewCount})</span>
+          {book.reviewCount > 0 ? (
+            <>
+              <span className="font-semibold text-heading tabular-nums">
+                {book.rating.toFixed(1)}
+              </span>
+              <span className="text-muted tabular-nums">
+                ({book.reviewCount})
+              </span>
+            </>
+          ) : (
+            <span className="text-muted">No reviews yet</span>
+          )}
         </div>
 
         {/* Explicit Hard Copy & Digital availability status (semantic status colors preserved) */}

@@ -7,6 +7,7 @@ import type {
   DownloadLog,
   GoogleSheetConfig,
   Order,
+  Review,
   SiteContent,
   StoreSettings,
   Testimonial,
@@ -42,6 +43,7 @@ export interface ServerDatabase {
   downloadTokens: StoredDownloadToken[];
   downloadLogs: DownloadLog[];
   testimonials: Testimonial[];
+  reviews: Review[];
   settings: StoreSettings;
   siteContent: SiteContent;
   googleSheet?: GoogleSheetConfig | null;
@@ -73,6 +75,7 @@ function buildFreshDatabase(): ServerDatabase {
     downloadTokens: [],
     downloadLogs: [],
     testimonials: [...INITIAL_TESTIMONIALS],
+    reviews: [],
     settings: { ...DEFAULT_SETTINGS },
     siteContent: {
       ...DEFAULT_SITE_CONTENT,
@@ -120,6 +123,7 @@ export async function initServerStore(): Promise<ServerDatabase> {
         testimonials: Array.isArray(parsed.testimonials)
           ? parsed.testimonials
           : [...INITIAL_TESTIMONIALS],
+        reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
         siteContent: {
           ...DEFAULT_SITE_CONTENT,

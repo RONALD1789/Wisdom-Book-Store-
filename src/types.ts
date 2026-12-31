@@ -87,6 +87,45 @@ export interface Testimonial {
   bookTitle?: string;
 }
 
+export type ReviewStatus = 'published' | 'pending' | 'hidden';
+
+export interface Review {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  customerName: string;
+  customerEmail: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  orderId?: string | null;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface PublicReview {
+  id: string;
+  bookId: string;
+  authorName: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+}
+
+export interface ReviewSummary {
+  averageRating: number;
+  total: number;
+  distribution: Record<'1' | '2' | '3' | '4' | '5', number>;
+}
+
+export interface AdminReview extends Review {
+  customerEmailMasked: string;
+}
+
 export interface OrderItem {
   bookId: string;
   title: string;

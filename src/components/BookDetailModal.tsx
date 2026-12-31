@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -14,6 +14,8 @@ import {
   ShoppingCart,
   Star,
   Store,
+  ThumbsUp,
+  UserRound,
   Truck,
   X,
   XCircle,
@@ -25,6 +27,13 @@ import {
   isHardCopyInStock,
 } from '../lib/edition.ts';
 import type { Book, BookCategory, CurrencyCode, OrderEdition } from '../types.ts';
+import {
+  emptyReviewSummary,
+  fetchBookReviews,
+  formatReviewDate,
+  submitBookReview,
+} from '../lib/reviews.ts';
+import type { PublicReview, ReviewSummary } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 
 interface BookDetailModalProps {
@@ -62,11 +71,76 @@ export function BookDetailModal({
   const [zoomed, setZoomed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  // Reader reviews
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary>(emptyReviewSummary);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [reviewHover, setReviewHover] = useState(0);
+  const [reviewForm, setReviewForm] = useState({
+    name: '',
+    email: '',
+    txRef: '',
+    rating: 5,
+    title: '',
+    comment: '',
+  });
+
   useEffect(() => {
     setTab('overview');
     setEdition('digital');
     setQuantity(1);
     setZoomed(false);
+    setShowReviewForm(false);
+    setReviewFeedback(null);
+    setReviewHover(0);
+    setReviewForm((prev) => ({ ...prev, txRef: '', rating: 5, title: '', comment: '' }));
+  }, [book?.id]);
+
+  // Remember the reviewer's name and email between visits
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('wbs_reviewer');
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { name?: string; email?: string };
+      setReviewForm((prev) => ({
+        ...prev,
+        name: prev.name || saved.name || '',
+        email: prev.email || saved.email || '',
+      }));
+    } catch {
+      // ignore malformed storage
+    }
+  }, []);
+
+  // Load reader reviews whenever the open book changes
+  useEffect(() => {
+    const bookId = book?.id;
+    if (!bookId) return;
+    let cancelled = false;
+    setReviewsLoading(true);
+    setReviewsError('');
+    setReviews([]);
+    setReviewSummary(emptyReviewSummary());
+    fetchBookReviews(bookId)
+      .then((data) => {
+        if (cancelled) return;
+        setReviews(data.reviews);
+        setReviewSummary(data.summary);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setReviewsError(err instanceof Error ? err.message : 'Unable to load reader reviews.');
+      })
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [book?.id]);
 
   useEffect(() => {
@@ -152,6 +226,67 @@ export function BookDetailModal({
   const secondaryCurrency: CurrencyCode = currency === 'UGX' ? 'USD' : 'UGX';
 
   const relatedBooks = allBooks.filter((b) => b.id !== book.id).slice(0, 4);
+
+  // Real reviews win over seeded marketing numbers once they exist
+  const displayRating = reviewSummary.total > 0 ? reviewSummary.averageRating : book.rating;
+  const displayCount = reviewSummary.total > 0 ? reviewSummary.total : book.reviewCount;
+  const ratingBuckets: Array<'5' | '4' | '3' | '2' | '1'> = ['5', '4', '3', '2', '1'];
+
+  const handleReviewSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (reviewSubmitting) return;
+    setReviewFeedback(null);
+
+    const name = reviewForm.name.trim();
+    const email = reviewForm.email.trim();
+    const comment = reviewForm.comment.trim();
+
+    if (name.length < 2) {
+      setReviewFeedback({ type: 'error', message: 'Please enter your name.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setReviewFeedback({ type: 'error', message: 'Enter the email address you used at checkout.' });
+      return;
+    }
+    if (comment.length < 10) {
+      setReviewFeedback({ type: 'error', message: 'Please write at least 10 characters.' });
+      return;
+    }
+
+    setReviewSubmitting(true);
+    try {
+      const result = await submitBookReview({
+        bookId: book.id,
+        name,
+        email,
+        rating: reviewForm.rating,
+        title: reviewForm.title.trim() || undefined,
+        comment,
+        txRef: reviewForm.txRef.trim() || undefined,
+      });
+      setReviewFeedback({ type: 'success', message: result.message });
+      setReviewForm((prev) => ({ ...prev, txRef: '', title: '', comment: '' }));
+      try {
+        localStorage.setItem('wbs_reviewer', JSON.stringify({ name, email }));
+      } catch {
+        // ignore storage failures
+      }
+      if (result.status === 'published') {
+        const data = await fetchBookReviews(book.id);
+        setReviews(data.reviews);
+        setReviewSummary(data.summary);
+        setShowReviewForm(false);
+      }
+    } catch (err) {
+      setReviewFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not submit your review right now.',
+      });
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -298,20 +433,31 @@ export function BookDetailModal({
                   )}
                 </span>
                 <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
-                <span className="inline-flex items-center gap-1.5 tabular-nums text-xs text-muted">
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById('pdp-reviews')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="inline-flex items-center gap-1.5 tabular-nums text-xs text-muted hover:text-heading transition-colors cursor-pointer"
+                  aria-label={`Rated ${displayRating.toFixed(1)} out of 5 from ${displayCount} reader reviews`}
+                >
                   <span className="flex items-center gap-0.5 text-brand-accent">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
                         key={i}
                         className={`h-3.5 w-3.5 ${
-                          i < Math.round(book.rating) ? 'fill-current' : 'text-[#DCE1E8]'
+                          i < Math.round(displayRating) ? 'fill-current' : 'text-[#DCE1E8]'
                         }`}
                       />
                     ))}
                   </span>
-                  <span className="font-semibold text-heading">{book.rating.toFixed(1)}</span>
-                  <span>({book.reviewCount} reader reviews)</span>
-                </span>
+                  <span className="font-semibold text-heading">{displayRating.toFixed(1)}</span>
+                  <span>
+                    {displayCount > 0 ? `(${displayCount} reader reviews)` : '(No reviews yet)'}
+                  </span>
+                </button>
               </div>
 
               <div className="mt-4 pt-4 border-t border-[#E6E9EF]">
@@ -726,6 +872,323 @@ export function BookDetailModal({
               </div>
             </aside>
           </div>
+
+
+          {/* Reader Reviews */}
+          <section
+            id="pdp-reviews"
+            className="border-t border-[#E6E9EF] px-5 sm:px-7 lg:px-9 py-8 scroll-mt-20"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold text-brand-accent-dark">Reader Reviews</p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold text-heading">
+                  What readers say about this book
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReviewForm((open) => !open);
+                  setReviewFeedback(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#DCE1E8] px-3.5 py-2 text-xs font-semibold text-heading hover:border-brand-primary hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+                aria-expanded={showReviewForm}
+                aria-controls="pdp-review-form"
+              >
+                <Star className="h-3.5 w-3.5 text-brand-accent-dark" />
+                <span>{showReviewForm ? 'Cancel review' : 'Write a review'}</span>
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Rating summary */}
+              <div className="lg:col-span-4">
+                <div className="rounded-md border border-[#E6E9EF] bg-[#F7F8FA] p-5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-4xl font-bold text-heading tabular-nums">
+                      {reviewSummary.total > 0 ? reviewSummary.averageRating.toFixed(1) : '—'}
+                    </span>
+                    <span className="text-xs text-muted">out of 5</span>
+                  </div>
+                  <div
+                    className="mt-1.5 flex items-center gap-0.5 text-brand-accent"
+                    role="img"
+                    aria-label={`Average rating ${reviewSummary.total > 0 ? reviewSummary.averageRating.toFixed(1) : 0} out of 5`}
+                  >
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-3.5 w-3.5 ${
+                          i < Math.round(reviewSummary.averageRating) ? 'fill-current' : 'text-[#DCE1E8]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted tabular-nums">
+                    {reviewSummary.total > 0
+                      ? `${reviewSummary.total} published ${reviewSummary.total === 1 ? 'review' : 'reviews'}`
+                      : 'No published reviews yet'}
+                  </p>
+
+                  <div className="mt-4 space-y-1.5">
+                    {ratingBuckets.map((bucket) => {
+                      const count = reviewSummary.distribution[bucket] || 0;
+                      const pct =
+                        reviewSummary.total > 0 ? Math.round((count / reviewSummary.total) * 100) : 0;
+                      return (
+                        <div
+                          key={bucket}
+                          className="flex items-center gap-2 text-[11px] text-muted tabular-nums"
+                        >
+                          <span className="w-6 shrink-0">{bucket}★</span>
+                          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E2E6EC]">
+                            <span
+                              className="block h-full rounded-full bg-brand-accent transition-[width] duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </span>
+                          <span className="w-5 shrink-0 text-right">{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Form and list */}
+              <div className="lg:col-span-8 space-y-4">
+                {showReviewForm && (
+                  <form
+                    id="pdp-review-form"
+                    onSubmit={handleReviewSubmit}
+                    className="rounded-md border border-[#DCE1E8] bg-white p-4 sm:p-5 space-y-3.5"
+                  >
+                    <div>
+                      <h3 className="font-serif text-lg font-semibold text-heading">
+                        Share your thoughts
+                      </h3>
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                        Reviews from buyers are published immediately. Use the email and order
+                        reference from your receipt and we will mark it as a verified purchase.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="rv-name" className="text-[11px] font-semibold text-body">
+                          Your name
+                        </label>
+                        <input
+                          id="rv-name"
+                          required
+                          value={reviewForm.name}
+                          onChange={(e) => setReviewForm({ ...reviewForm, name: e.target.value })}
+                          placeholder="e.g. Grace N."
+                          className="mt-1 w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading focus:outline-none focus:border-brand-primary"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="rv-email" className="text-[11px] font-semibold text-body">
+                          Email used at checkout
+                        </label>
+                        <input
+                          id="rv-email"
+                          type="email"
+                          required
+                          value={reviewForm.email}
+                          onChange={(e) => setReviewForm({ ...reviewForm, email: e.target.value })}
+                          placeholder="you@example.com"
+                          className="mt-1 w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading focus:outline-none focus:border-brand-primary"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="rv-txref" className="text-[11px] font-semibold text-body">
+                        Order reference <span className="font-normal text-muted">(optional)</span>
+                      </label>
+                      <input
+                        id="rv-txref"
+                        value={reviewForm.txRef}
+                        onChange={(e) => setReviewForm({ ...reviewForm, txRef: e.target.value })}
+                        placeholder="e.g. WBS-8F3K2L"
+                        className="mt-1 w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading uppercase focus:outline-none focus:border-brand-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <span className="text-[11px] font-semibold text-body">Your rating</span>
+                      <div className="mt-1 flex items-center gap-1" role="group" aria-label="Star rating">
+                        {[1, 2, 3, 4, 5].map((value) => {
+                          const active = value <= (reviewHover || reviewForm.rating);
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              onMouseEnter={() => setReviewHover(value)}
+                              onMouseLeave={() => setReviewHover(0)}
+                              onFocus={() => setReviewHover(value)}
+                              onBlur={() => setReviewHover(0)}
+                              onClick={() => setReviewForm({ ...reviewForm, rating: value })}
+                              aria-pressed={reviewForm.rating === value}
+                              aria-label={`${value} ${value === 1 ? 'star' : 'stars'}`}
+                              className="p-0.5 text-brand-accent cursor-pointer"
+                            >
+                              <Star className={`h-6 w-6 ${active ? 'fill-current' : 'text-[#DCE1E8]'}`} />
+                            </button>
+                          );
+                        })}
+                        <span className="ml-2 text-xs font-semibold text-heading tabular-nums">
+                          {reviewForm.rating}.0
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="rv-title" className="text-[11px] font-semibold text-body">
+                        Headline <span className="font-normal text-muted">(optional)</span>
+                      </label>
+                      <input
+                        id="rv-title"
+                        value={reviewForm.title}
+                        onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                        placeholder="Sum up your experience"
+                        maxLength={90}
+                        className="mt-1 w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading focus:outline-none focus:border-brand-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="rv-comment" className="text-[11px] font-semibold text-body">
+                        Your review
+                      </label>
+                      <textarea
+                        id="rv-comment"
+                        required
+                        rows={4}
+                        value={reviewForm.comment}
+                        onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                        placeholder="What did you think of the content, the writing, the delivery?"
+                        maxLength={1500}
+                        className="mt-1 w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm text-heading leading-relaxed focus:outline-none focus:border-brand-primary"
+                      />
+                      <p className="mt-1 text-[11px] text-muted tabular-nums">
+                        {reviewForm.comment.trim().length}/1500 characters
+                      </p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={reviewSubmitting}
+                      className="inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-on-dark hover:bg-brand-primary-hover disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      {reviewSubmitting ? 'Submitting...' : 'Submit review'}
+                    </button>
+                  </form>
+                )}
+
+                {reviewFeedback && (
+                  <p
+                    role="status"
+                    className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs leading-relaxed ${
+                      reviewFeedback.type === 'success'
+                        ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
+                        : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                    }`}
+                  >
+                    {reviewFeedback.type === 'success' ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    )}
+                    <span>{reviewFeedback.message}</span>
+                  </p>
+                )}
+
+                {reviewsLoading ? (
+                  <p className="rounded-md border border-[#E6E9EF] bg-white px-4 py-6 text-center text-xs text-muted">
+                    Loading reader reviews...
+                  </p>
+                ) : reviewsError ? (
+                  <p className="rounded-md border border-[#E6E9EF] bg-white px-4 py-6 text-center text-xs text-muted">
+                    {reviewsError}
+                  </p>
+                ) : reviews.length === 0 ? (
+                  <div className="rounded-md border border-dashed border-[#DCE1E8] bg-white px-4 py-8 text-center">
+                    <UserRound className="mx-auto h-5 w-5 text-[#CBD5E1]" />
+                    <p className="mt-2 font-serif text-[17px] font-semibold text-heading">
+                      No reviews yet
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Be the first to tell other readers what you thought of this book.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {reviews.map((review) => {
+                      const initials = review.authorName
+                        .split(' ')
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part.charAt(0).toUpperCase())
+                        .join('');
+                      return (
+                        <article
+                          key={review.id}
+                          className="rounded-md border border-[#E6E9EF] bg-white p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F1F2F4] text-[11px] font-semibold text-heading">
+                                {initials || 'R'}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-heading">
+                                  {review.authorName}
+                                </p>
+                                <p className="text-[11px] text-muted tabular-nums">
+                                  {formatReviewDate(review.createdAt)}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <span
+                                className="flex items-center gap-0.5 text-brand-accent"
+                                role="img"
+                                aria-label={`${review.rating} out of 5 stars`}
+                              >
+                                {Array.from({ length: 5 }).map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className={`h-3 w-3 ${i < review.rating ? 'fill-current' : 'text-[#DCE1E8]'}`}
+                                  />
+                                ))}
+                              </span>
+                              {review.verifiedPurchase && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-semibold text-[#166534]">
+                                  <ThumbsUp className="h-2.5 w-2.5" />
+                                  Verified purchase
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {review.title && (
+                            <p className="mt-2.5 font-serif text-[15px] font-semibold text-heading">
+                              {review.title}
+                            </p>
+                          )}
+                          <p className="mt-1 whitespace-pre-line text-[13.5px] leading-relaxed text-body">
+                            {review.comment}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
 
           {relatedBooks.length > 0 && onSelectBook && (
             <section className="border-t border-[#E6E9EF] bg-[#F7F8FA] px-5 sm:px-7 lg:px-9 py-7">

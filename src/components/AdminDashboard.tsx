@@ -16,6 +16,7 @@ import {
   Plus,
   Receipt,
   RotateCcw,
+  Star,
   Settings,
   Tag,
   Trash2,
@@ -53,6 +54,7 @@ import {
 import { BrandLogo } from './BrandLogo.tsx';
 import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
 import {
+  type AdminReview,
   type Book,
   type BookCategory,
   type BookFormat,
@@ -76,12 +78,15 @@ interface AdminOverviewData {
     totalCustomers: number;
     totalDownloads: number;
     activeCoupons: number;
+    pendingReviews?: number;
+    totalReviews?: number;
   };
   revenueSeries: { date: string; revenueUgx: number; orders: number }[];
   revenueByCategory: { category: string; revenueUgx: number }[];
   books: Book[];
   categories: string[];
   testimonials: Testimonial[];
+  reviews?: AdminReview[];
   siteContent: SiteContent;
   orders: Order[];
   coupons: Coupon[];
@@ -98,6 +103,7 @@ type AdminTab =
   | 'books'
   | 'categories'
   | 'testimonials'
+  | 'reviews'
   | 'orders'
   | 'coupons'
   | 'customers'
@@ -306,6 +312,19 @@ export function AdminDashboard({
     rating: 5,
     bookTitle: '',
   });
+
+  // Reader review moderation state
+  const [reviewDraft, setReviewDraft] = useState({
+    bookId: '',
+    name: '',
+    email: '',
+    rating: 5,
+    title: '',
+    comment: '',
+    verifiedPurchase: true,
+  });
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'pending' | 'published' | 'hidden'>('all');
 
   // Book editor modal state
   const [editingBook, setEditingBook] = useState<Book | null>(null);
@@ -962,7 +981,61 @@ export function AdminDashboard({
     }
   };
 
+  // --- Reader review moderation ---
+  const handleSetReviewStatus = async (id: string, status: 'published' | 'pending' | 'hidden') => {
+    setError('');
+    setReviewBusyId(id);
+    try {
+      await apiFetch(
+        `/api/admin/reviews/${encodeURIComponent(id)}`,
+        { method: 'PUT', body: JSON.stringify({ status }) },
+        true
+      );
+      showNotice(status === 'published' ? 'Review published.' : 'Review updated.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update review.');
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
+
+  const handleDeleteReview = async (id: string) => {
+    setError('');
+    setReviewBusyId(id);
+    try {
+      await apiFetch(`/api/admin/reviews/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+      showNotice('Review deleted.');
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete review.');
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
+
+  const handleCreateReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await apiFetch(
+        '/api/admin/reviews',
+        { method: 'POST', body: JSON.stringify(reviewDraft) },
+        true
+      );
+      showNotice('Review published.');
+      setReviewDraft({ bookId: '', name: '', email: '', rating: 5, title: '', comment: '', verifiedPurchase: true });
+      await loadOverview();
+      onCatalogMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save review.');
+    }
+  };
+
   // --- Books CRUD ---
+
   const resetBookUploadState = () => {
     setPdfFile(null);
     setCoverFile(null);
@@ -1508,6 +1581,7 @@ export function AdminDashboard({
     { id: 'books', label: 'Books & PDFs', icon: BookOpen },
     { id: 'categories', label: 'Categories', icon: FolderKanban },
     { id: 'testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+    { id: 'reviews', label: 'Reviews', icon: Star },
     { id: 'orders', label: 'Orders', icon: Receipt },
     { id: 'coupons', label: 'Promotions', icon: Tag },
     { id: 'customers', label: 'Customers', icon: Users },
@@ -2732,6 +2806,216 @@ export function AdminDashboard({
       )}
 
       {/* Books & PDFs */}
+
+      {tab === 'reviews' && data && (() => {
+        const allReviews = data.reviews || [];
+        const pendingCount = allReviews.filter((r) => r.status === 'pending').length;
+        const visibleReviews =
+          reviewFilter === 'all' ? allReviews : allReviews.filter((r) => r.status === reviewFilter);
+        const statusStyles: Record<string, string> = {
+          published: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]',
+          pending: 'bg-[#FFFBEB] text-[#9A5B06] border-[#FDE68A]',
+          hidden: 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]',
+        };
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleCreateReview}
+              className="lg:col-span-5 rounded-md border border-[#E6E9EF] bg-white p-6 space-y-3.5 self-start"
+            >
+              <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Add a Review</h2>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Use this to publish a review on a reader&apos;s behalf, for example an in-store buyer
+                who did not check out online.
+              </p>
+              <select
+                required
+                value={reviewDraft.bookId}
+                onChange={(e) => setReviewDraft({ ...reviewDraft, bookId: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              >
+                <option value="">Select a book...</option>
+                {data.books.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Reader name"
+                  value={reviewDraft.name}
+                  onChange={(e) => setReviewDraft({ ...reviewDraft, name: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="Reader email"
+                  value={reviewDraft.email}
+                  onChange={(e) => setReviewDraft({ ...reviewDraft, email: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  placeholder="Headline (optional)"
+                  value={reviewDraft.title}
+                  onChange={(e) => setReviewDraft({ ...reviewDraft, title: e.target.value })}
+                  className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                />
+                <select
+                  value={reviewDraft.rating}
+                  onChange={(e) => setReviewDraft({ ...reviewDraft, rating: Number(e.target.value) })}
+                  className="rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'Star' : 'Stars'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                required
+                rows={4}
+                placeholder="Review text..."
+                value={reviewDraft.comment}
+                onChange={(e) => setReviewDraft({ ...reviewDraft, comment: e.target.value })}
+                className="w-full rounded-md border border-[#DCE1E8] px-3 py-2 text-sm"
+              />
+              <label className="flex items-center gap-2 text-xs text-[#334155]">
+                <input
+                  type="checkbox"
+                  checked={reviewDraft.verifiedPurchase}
+                  onChange={(e) => setReviewDraft({ ...reviewDraft, verifiedPurchase: e.target.checked })}
+                />
+                Mark as verified purchase
+              </label>
+              <button
+                type="submit"
+                className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-xs font-semibold text-white hover:bg-[#132D52] cursor-pointer"
+              >
+                Publish Review
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-4">
+              <div className="rounded-md border border-[#E6E9EF] bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">Reader Reviews</h2>
+                    <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                      {allReviews.length} total · {pendingCount} awaiting approval
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['all', 'pending', 'published', 'hidden'] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setReviewFilter(option)}
+                        className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                          reviewFilter === option
+                            ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                            : 'border-[#DCE1E8] text-[#475569] hover:border-[#0B1F3A]'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {visibleReviews.length === 0 ? (
+                <p className="rounded-md border border-dashed border-[#DCE1E8] bg-white px-4 py-10 text-center text-xs text-[#64748B]">
+                  No reviews in this view yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {visibleReviews.map((review) => (
+                    <div key={review.id} className="rounded-md border border-[#E6E9EF] bg-white p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#0B1F3A]">
+                            {review.customerName}
+                            {review.verifiedPurchase && (
+                              <span className="ml-2 rounded-full bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-semibold text-[#166534]">
+                                Verified
+                              </span>
+                            )}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#64748B]">
+                            {review.customerEmailMasked} · {review.bookTitle}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="flex items-center gap-0.5 text-[#C6973F]">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                              <Star
+                                key={i}
+                                className={`h-3 w-3 ${i < review.rating ? 'fill-current' : 'text-[#DCE1E8]'}`}
+                              />
+                            ))}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${statusStyles[review.status]}`}
+                          >
+                            {review.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {review.title && (
+                        <p className="mt-2 font-serif text-[15px] font-semibold text-[#0B1F3A]">
+                          {review.title}
+                        </p>
+                      )}
+                      <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-[#334155]">
+                        {review.comment}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {review.status !== 'published' && (
+                          <button
+                            type="button"
+                            disabled={reviewBusyId === review.id}
+                            onClick={() => handleSetReviewStatus(review.id, 'published')}
+                            className="rounded-md bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#132D52] disabled:opacity-50 cursor-pointer"
+                          >
+                            Publish
+                          </button>
+                        )}
+                        {review.status !== 'hidden' && (
+                          <button
+                            type="button"
+                            disabled={reviewBusyId === review.id}
+                            onClick={() => handleSetReviewStatus(review.id, 'hidden')}
+                            className="rounded-md border border-[#DCE1E8] px-3 py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#0B1F3A] disabled:opacity-50 cursor-pointer"
+                          >
+                            Hide
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={reviewBusyId === review.id}
+                          onClick={() => handleDeleteReview(review.id)}
+                          className="rounded-md border border-[#FECACA] px-3 py-1.5 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {tab === 'books' && data && (
         <div className="space-y-6">
           <GoogleSheetsSyncPanel

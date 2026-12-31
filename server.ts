@@ -19,6 +19,22 @@ import {
 } from './server/auth.ts';
 import { isSmtpConfigured, sendOrderConfirmationEmail } from './server/email.ts';
 import {
+  REVIEW_STATUSES,
+  applyReviewStats,
+  createReviewId,
+  findVerifiedPurchase,
+  isSubmissionAllowed,
+  isValidRating,
+  normalizeComment,
+  normalizeName,
+  normalizeTitle,
+  sortReviewsNewestFirst,
+  summarizeReviews,
+  toAdminReview,
+  toPublicReview,
+  validateReviewContent,
+} from './server/reviews.ts';
+import {
   ensurePrivateDirs,
   generateBookPdf,
   getBookPdfPath,
@@ -45,6 +61,8 @@ import {
   type Order,
   type OrderEdition,
   type OrderItem,
+  type Review,
+  type ReviewStatus,
   type SiteContent,
   type Testimonial,
 } from './src/types.ts';
@@ -1442,6 +1460,125 @@ async function startServer(): Promise<void> {
     });
   });
 
+
+  // ---------------- Reader Reviews (public) ----------------
+  app.get('/api/reviews', (req: Request, res: Response) => {
+    const db = getStore();
+    const bookId = String(req.query.bookId || '').trim();
+    if (!bookId) {
+      res.status(400).json({ error: 'A bookId is required.' });
+      return;
+    }
+    const book = db.books.find((b) => b.id === bookId);
+    if (!book) {
+      res.status(404).json({ error: 'Book not found.' });
+      return;
+    }
+    const bookReviews = db.reviews.filter((r) => r.bookId === bookId);
+    const published = sortReviewsNewestFirst(bookReviews.filter((r) => r.status === 'published'));
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      bookId,
+      summary: summarizeReviews(bookReviews),
+      reviews: published.map(toPublicReview),
+    });
+  });
+
+  app.post('/api/reviews', optionalAuth, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const bookId = String(req.body?.bookId || '').trim();
+    const book = db.books.find((b) => b.id === bookId);
+    if (!book) {
+      res.status(404).json({ error: 'Book not found.' });
+      return;
+    }
+    if (!isSubmissionAllowed(req.ip || 'unknown')) {
+      res.status(429).json({ error: 'Too many reviews from this connection. Please try again later.' });
+      return;
+    }
+
+    const authedEmail = (req.user?.email || '').trim().toLowerCase();
+    const email = String(req.body?.email || authedEmail).trim().toLowerCase();
+    const name = normalizeName(req.body?.name);
+    const rating = Math.round(Number(req.body?.rating));
+    const title = normalizeTitle(req.body?.title);
+    const comment = normalizeComment(req.body?.comment);
+    const txRef = String(req.body?.txRef || '').trim();
+
+    if (!EMAIL_REGEX.test(email)) {
+      res.status(400).json({ error: 'Enter the email address you used at checkout.' });
+      return;
+    }
+    const problem = validateReviewContent({ name, comment, rating });
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+
+    const purchase = findVerifiedPurchase(db.orders, {
+      email,
+      bookId,
+      txRef: txRef || undefined,
+    });
+    if (txRef && !purchase.verified && purchase.reason) {
+      res.status(400).json({ error: purchase.reason });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existing = db.reviews.find(
+      (r) => r.bookId === bookId && r.customerEmail === email
+    );
+
+    let review: Review;
+    let updated = false;
+
+    if (existing) {
+      existing.customerName = name;
+      existing.rating = rating;
+      existing.title = title;
+      existing.comment = comment;
+      existing.updatedAt = now;
+      if (purchase.verified) {
+        existing.verifiedPurchase = true;
+        existing.orderId = purchase.orderId;
+        if (existing.status !== 'published') existing.status = 'published';
+      }
+      review = existing;
+      updated = true;
+    } else {
+      review = {
+        id: createReviewId(),
+        bookId,
+        bookTitle: book.title,
+        customerName: name,
+        customerEmail: email,
+        rating,
+        title,
+        comment,
+        verifiedPurchase: purchase.verified,
+        orderId: purchase.orderId,
+        status: purchase.verified ? 'published' : 'pending',
+        createdAt: now,
+      };
+      db.reviews.push(review);
+    }
+
+    applyReviewStats(book, db.reviews.filter((r) => r.bookId === bookId));
+    saveStore();
+
+    res.status(updated ? 200 : 201).json({
+      review: toPublicReview(review),
+      status: review.status,
+      verifiedPurchase: review.verifiedPurchase,
+      message:
+        review.status === 'published'
+          ? 'Thank you! Your review is now live on this book.'
+          : 'Thank you! Your review has been received and will appear once it is approved.',
+    });
+  });
+
   // ---------------- ADMIN API (All protected by verified Firebase ID Token + Admin Email) ----------------
 
   app.get('/api/admin/overview', requireAdmin, (_req: AuthedRequest, res: Response) => {
@@ -1516,12 +1653,21 @@ async function startServer(): Promise<void> {
         totalCustomers: customerMap.size,
         totalDownloads,
         activeCoupons: db.coupons.filter((c) => c.active).length,
+        pendingReviews: db.reviews.filter((r) => r.status === 'pending').length,
+        totalReviews: db.reviews.length,
       },
       revenueSeries: Array.from(dailyMap.values()),
       revenueByCategory,
       books: db.books,
       categories: db.categories,
       testimonials: db.testimonials,
+      reviews: [...db.reviews]
+        .sort((a, b) => {
+          const rank: Record<ReviewStatus, number> = { pending: 0, published: 1, hidden: 2 };
+          const byStatus = rank[a.status] - rank[b.status];
+          return byStatus !== 0 ? byStatus : Date.parse(b.createdAt) - Date.parse(a.createdAt);
+        })
+        .map(toAdminReview),
       siteContent: db.siteContent,
       orders: db.orders.map((o) => ({
         ...o,
@@ -1540,6 +1686,109 @@ async function startServer(): Promise<void> {
         allowTestMode: allowSandboxTestMode(),
       },
     });
+  });
+
+
+  // ---------------- Admin Review Moderation ----------------
+  app.get('/api/admin/reviews', requireAdmin, (_req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const statusRank: Record<ReviewStatus, number> = { pending: 0, published: 1, hidden: 2 };
+    const reviews = [...db.reviews]
+      .sort((a, b) => {
+        const rank = statusRank[a.status] - statusRank[b.status];
+        if (rank !== 0) return rank;
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      })
+      .map(toAdminReview);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      reviews,
+      pendingCount: db.reviews.filter((r) => r.status === 'pending').length,
+    });
+  });
+
+  app.post('/api/admin/reviews', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const bookId = String(req.body?.bookId || '').trim();
+    const book = db.books.find((b) => b.id === bookId);
+    if (!book) {
+      res.status(404).json({ error: 'Select a book for this review.' });
+      return;
+    }
+
+    const name = normalizeName(req.body?.name);
+    const rating = Math.round(Number(req.body?.rating));
+    const title = normalizeTitle(req.body?.title);
+    const comment = normalizeComment(req.body?.comment);
+    const email = String(req.body?.email || '').trim().toLowerCase();
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      res.status(400).json({ error: 'A valid reviewer email is required.' });
+      return;
+    }
+    const problem = validateReviewContent({ name, comment, rating });
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const review: Review = {
+      id: createReviewId(),
+      bookId,
+      bookTitle: book.title,
+      customerName: name,
+      customerEmail: email,
+      rating,
+      title,
+      comment,
+      verifiedPurchase: Boolean(req.body?.verifiedPurchase),
+      orderId: null,
+      status: 'published',
+      createdAt: now,
+    };
+    db.reviews.push(review);
+    applyReviewStats(book, db.reviews.filter((r) => r.bookId === bookId));
+    saveStore();
+    res.status(201).json({ review: toAdminReview(review) });
+  });
+
+  app.put('/api/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const review = db.reviews.find((r) => r.id === String(req.params.id || ''));
+    if (!review) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+
+    const status = String(req.body?.status || '').trim() as ReviewStatus;
+    if (!REVIEW_STATUSES.includes(status)) {
+      res.status(400).json({ error: 'Unknown review status.' });
+      return;
+    }
+
+    review.status = status;
+    review.updatedAt = new Date().toISOString();
+
+    const book = db.books.find((b) => b.id === review.bookId);
+    if (book) applyReviewStats(book, db.reviews.filter((r) => r.bookId === review.bookId));
+    saveStore();
+    res.json({ review: toAdminReview(review) });
+  });
+
+  app.delete('/api/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const db = getStore();
+    const index = db.reviews.findIndex((r) => r.id === String(req.params.id || ''));
+    if (index === -1) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+    const [removed] = db.reviews.splice(index, 1);
+    const book = db.books.find((b) => b.id === removed.bookId);
+    if (book) applyReviewStats(book, db.reviews.filter((r) => r.bookId === removed.bookId));
+    saveStore();
+    res.json({ ok: true });
   });
 
   // Admin Google Sheets Catalog Link & Batch Sync
