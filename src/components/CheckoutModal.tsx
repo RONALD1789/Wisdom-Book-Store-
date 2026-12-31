@@ -13,7 +13,7 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, apiUrl } from '../lib/api.ts';
 import { ManualOrderHelp } from './ManualOrderHelp.tsx';
 import { formatMoney } from '../lib/currency.ts';
 import {
@@ -333,7 +333,7 @@ export function CheckoutModal({
                         </p>
                       </div>
                       <a
-                        href={link.downloadUrl}
+                        href={apiUrl(link.downloadUrl)}
                         className="inline-flex items-center justify-center gap-2 rounded-sm bg-brand-primary px-4 py-2.5 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover whitespace-nowrap shrink-0"
                       >
                         <Download className="h-3.5 w-3.5 text-brand-accent-light" />

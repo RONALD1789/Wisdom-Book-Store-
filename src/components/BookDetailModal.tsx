@@ -49,6 +49,7 @@ interface BookDetailModalProps {
   onAuthorClick?: (author: string) => void;
   onAddToCart: (book: Book, edition: OrderEdition, quantity?: number) => void;
   onBuyNow: (book: Book, edition: OrderEdition, quantity?: number) => void;
+  onReviewPublished?: () => void;
 }
 
 export function BookDetailModal({
@@ -64,6 +65,7 @@ export function BookDetailModal({
   onAuthorClick,
   onAddToCart,
   onBuyNow,
+  onReviewPublished,
 }: BookDetailModalProps) {
   const [tab, setTab] = useState<'overview' | 'preview'>('overview');
   const [edition, setEdition] = useState<OrderEdition>('digital');
@@ -277,6 +279,7 @@ export function BookDetailModal({
         setReviews(data.reviews);
         setReviewSummary(data.summary);
         setShowReviewForm(false);
+        onReviewPublished?.();
       }
     } catch (err) {
       setReviewFeedback({

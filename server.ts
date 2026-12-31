@@ -691,6 +691,41 @@ async function startServer(): Promise<void> {
     next();
   });
 
+  // Allowlist-based CORS for optional split-origin frontend hosting (e.g., Vercel + external API).
+  // Never uses wildcard "*" so authenticated Bearer requests stay restricted to trusted origins.
+  const allowedOrigins = new Set<string>();
+  const addAllowedOrigin = (raw: string | undefined) => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        allowedOrigins.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin entries
+    }
+  };
+  addAllowedOrigin(process.env.APP_URL);
+  for (const item of String(process.env.CORS_ALLOWED_ORIGINS || '').split(',')) {
+    addAllowedOrigin(item);
+  }
+  app.use('/api', (req, res, next) => {
+    const origin = String(req.headers.origin || '').trim();
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Cache-Control');
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '2mb' }));
 
   // Serve admin-uploaded cover images safely (ONLY covers, never PDFs)
@@ -789,6 +824,8 @@ async function startServer(): Promise<void> {
         location: db.settings.location,
         linkExpiryHours: db.settings.linkExpiryHours,
         maxDownloadsPerPurchase: db.settings.maxDownloadsPerPurchase,
+        fallbackUgxPerUsd:
+          db.settings.fallbackUgxPerUsd > 1000 ? db.settings.fallbackUgxPerUsd : 3700,
         hardCopyDeliveryFeeUgx: Math.max(0, Math.round(Number(db.settings.hardCopyDeliveryFeeUgx) || 0)),
       },
       exchangeRate: rate,

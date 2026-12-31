@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStaticFallbackMediaUrl } from '../lib/mediaUrl.ts';
+import { getStaticFallbackMediaUrl, resolveBackendMediaUrl } from '../lib/mediaUrl.ts';
 import type { Book } from '../types.ts';
 
 interface BookCoverProps {
@@ -53,13 +53,13 @@ function renderMotif(motif: string, color: string) {
 }
 
 export function BookCover({ book, className = '' }: BookCoverProps) {
-  const [imgSrc, setImgSrc] = useState(book.coverUrl || '');
+  const [imgSrc, setImgSrc] = useState(() => resolveBackendMediaUrl(book.coverUrl || ''));
   const [triedStaticFallback, setTriedStaticFallback] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [isNonPortrait, setIsNonPortrait] = useState(false);
 
   useEffect(() => {
-    setImgSrc(book.coverUrl || '');
+    setImgSrc(resolveBackendMediaUrl(book.coverUrl || ''));
     setTriedStaticFallback(false);
     setImgFailed(false);
     setIsNonPortrait(false);

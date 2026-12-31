@@ -11,7 +11,7 @@ import {
   Search,
   UserCheck,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, apiUrl } from '../lib/api.ts';
 import {
   auth,
   db,
@@ -240,7 +240,7 @@ export function AccountPage({ user, authReady }: AccountPageProps) {
                 <div className="flex items-center gap-2 shrink-0">
                   {link && !expired && !maxedOut ? (
                     <a
-                      href={link.downloadUrl}
+                      href={apiUrl(link.downloadUrl)}
                       className="inline-flex items-center gap-1.5 rounded-sm bg-brand-primary px-3.5 py-2 text-xs font-semibold text-on-dark hover:bg-brand-primary-hover whitespace-nowrap"
                     >
                       <Download className="h-3.5 w-3.5 text-brand-accent-light" />

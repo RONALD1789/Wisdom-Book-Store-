@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { formatMoney } from '../lib/currency.ts';
 import { hasHardCopyOption, isHardCopyInStock } from '../lib/edition.ts';
-import { getStaticFallbackMediaUrl } from '../lib/mediaUrl.ts';
+import { getStaticFallbackMediaUrl, resolveBackendMediaUrl } from '../lib/mediaUrl.ts';
 import {
   type Book,
   type BookCategory,
@@ -64,7 +64,9 @@ export function HomePage({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyFallbackCode, setCopyFallbackCode] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [heroVideoSrc, setHeroVideoSrc] = useState(siteContent.heroVideoUrl || '');
+  const [heroVideoSrc, setHeroVideoSrc] = useState(() =>
+    resolveBackendMediaUrl(siteContent.heroVideoUrl || '')
+  );
   const [triedStaticVideoFallback, setTriedStaticVideoFallback] = useState(false);
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
   // Skip the looping hero video on reduced-motion, data-saver and slow networks:
@@ -114,7 +116,7 @@ export function HomePage({
   }, []);
 
   useEffect(() => {
-    setHeroVideoSrc(siteContent.heroVideoUrl || '');
+    setHeroVideoSrc(resolveBackendMediaUrl(siteContent.heroVideoUrl || ''));
     setTriedStaticVideoFallback(false);
     setHeroVideoFailed(false);
     setVideoMeta(null);

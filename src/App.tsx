@@ -492,6 +492,9 @@ export default function App() {
           onAuthorClick={(author) => handleSearchFromHero(author)}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
+          onReviewPublished={() => {
+            loadCatalog().catch(() => {});
+          }}
         />
 
         <CartDrawer
