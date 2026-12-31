@@ -19,6 +19,7 @@ export const DEFAULT_BRAND_THEME: BrandThemeColors = {
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const BRAND_THEME_STORAGE_KEY = 'wbs_brand_theme';
 
 export function sanitizeHexColor(value: string | undefined | null, fallback: string): string {
   const cleaned = String(value ?? '').trim();
@@ -51,6 +52,25 @@ export function resolveBrandTheme(
   };
 }
 
+export function readSavedBrandTheme(): BrandThemeColors | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = window.localStorage.getItem(BRAND_THEME_STORAGE_KEY);
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as Partial<BrandThemeColors>;
+    return {
+      primaryColor: sanitizeHexColor(parsed.primaryColor, DEFAULT_BRAND_THEME.primaryColor),
+      accentColor: sanitizeHexColor(parsed.accentColor, DEFAULT_BRAND_THEME.accentColor),
+      headingTextColor: sanitizeHexColor(parsed.headingTextColor, DEFAULT_BRAND_THEME.headingTextColor),
+      bodyTextColor: sanitizeHexColor(parsed.bodyTextColor, DEFAULT_BRAND_THEME.bodyTextColor),
+      mutedTextColor: sanitizeHexColor(parsed.mutedTextColor, DEFAULT_BRAND_THEME.mutedTextColor),
+      heroTextColor: sanitizeHexColor(parsed.heroTextColor, DEFAULT_BRAND_THEME.heroTextColor),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function applyBrandTheme(
   content?: Partial<
     Pick<
@@ -62,7 +82,8 @@ export function applyBrandTheme(
       | 'mutedTextColor'
       | 'heroTextColor'
     >
-  > | null
+  > | null,
+  options: { persist?: boolean } = {}
 ): void {
   if (typeof document === 'undefined') return;
   const theme = resolveBrandTheme(content);
@@ -73,6 +94,15 @@ export function applyBrandTheme(
   root.setProperty('--text-body', theme.bodyTextColor);
   root.setProperty('--text-muted', theme.mutedTextColor);
   root.setProperty('--text-on-dark', theme.heroTextColor);
+
+  // Keep the last published admin palette available before React and the catalog finish loading.
+  if (options.persist !== false) {
+    try {
+      window.localStorage.setItem(BRAND_THEME_STORAGE_KEY, JSON.stringify(theme));
+    } catch {
+      // The live theme still applies when storage is unavailable.
+    }
+  }
 }
 
 /** Computes a rough WCAG relative luminance (0 = black, 1 = white) for contrast hints. */

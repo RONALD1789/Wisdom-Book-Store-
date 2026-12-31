@@ -25,7 +25,7 @@ import {
   loadCatalogFromFirestoreOrFallback,
   type PublicCatalogPayload,
 } from './lib/catalogFallback.ts';
-import { applyBrandTheme } from './lib/theme.ts';
+import { applyBrandTheme, readSavedBrandTheme } from './lib/theme.ts';
 import {
   BOOK_CATEGORIES,
   type Book,
@@ -79,7 +79,10 @@ export default function App() {
   const [categories, setCategories] = useState<string[]>(BOOK_CATEGORIES);
   const [offers, setOffers] = useState<Omit<Coupon, 'maxUses' | 'usedCount' | 'active'>[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
-  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [siteContent, setSiteContent] = useState<SiteContent>(() => ({
+    ...DEFAULT_SITE_CONTENT,
+    ...(readSavedBrandTheme() ?? {}),
+  }));
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [exchangeRate, setExchangeRate] = useState<ExchangeRateState>(DEFAULT_RATE);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigStatus>(DEFAULT_PAYMENT_CONFIG);
@@ -430,7 +433,7 @@ export default function App() {
               user={user}
               authReady={authReady}
               onCatalogMutated={() => loadCatalog()}
-              onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent)}
+              onThemePreview={(draft) => applyBrandTheme(draft ?? siteContent, { persist: !draft })}
             />
           )}
         </main>

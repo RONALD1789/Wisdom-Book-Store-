@@ -3,6 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Apply the last saved admin palette before the page paints, including the loading state.
+      try {
+        const saved = JSON.parse(localStorage.getItem('wbs_brand_theme') || 'null');
+        const valid = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+        const colors = {
+          '--brand-primary': saved?.primaryColor,
+          '--brand-accent': saved?.accentColor,
+          '--text-heading': saved?.headingTextColor,
+          '--text-body': saved?.bodyTextColor,
+          '--text-muted': saved?.mutedTextColor,
+          '--text-on-dark': saved?.heroTextColor,
+        };
+        for (const [name, value] of Object.entries(colors)) {
+          if (valid(value)) document.documentElement.style.setProperty(name, value);
+        }
+      } catch {
+        // Fall back to the default CSS palette when no saved theme is available.
+      }
+    </script>
     <title>Wisdom Book Store — Curated Books & Instant Digital Editions</title>
     <meta name="description" content="Uganda's premier digital bookstore offering Christian, business, children's, family, academic, and personal development books with MTN MoMo, Airtel Money, Visa, Mastercard, and instant secure PDF delivery." />
     <meta property="og:title" content="Wisdom Book Store" />
